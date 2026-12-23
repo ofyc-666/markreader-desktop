@@ -18,6 +18,7 @@ use crate::AppState;
 pub struct MarkDocument {
 	pub path: String,
 	pub text: String,
+	pub encoding: &'static str,
 }
 
 /// Makes a path absolute without resolving symlinks and without a verbatim prefix, so the
@@ -28,9 +29,11 @@ pub fn resolve(path: &Path) -> PathBuf {
 
 pub fn read(path: &Path) -> std::io::Result<MarkDocument> {
 	let bytes = std::fs::read(path)?;
+	let (text, encoding) = decode_with_encoding(&bytes);
 	Ok(MarkDocument {
 		path: path.to_string_lossy().into_owned(),
-		text: decode(&bytes),
+		text,
+		encoding,
 	})
 }
 
@@ -51,19 +54,25 @@ enum Utf16 {
 /// leaked into the text — where it also broke first-line heading detection, since the document
 /// then started with U+FEFF rather than `#`. UTF-8 stays the fallback, still lossy rather than
 /// failing, so an ordinary file decodes exactly as it always did.
-pub fn decode(bytes: &[u8]) -> String {
+#[cfg(test)]
+fn decode(bytes: &[u8]) -> String {
+	decode_with_encoding(bytes).0
+}
+
+fn decode_with_encoding(bytes: &[u8]) -> (String, &'static str) {
 	if let Some(rest) = bytes.strip_prefix(&BOM_UTF8) {
-		return String::from_utf8_lossy(rest).into_owned();
+		return (String::from_utf8_lossy(rest).into_owned(), "UTF-8 BOM");
 	}
 	if let Some(rest) = bytes.strip_prefix(&BOM_UTF16_LE) {
-		return decode_utf16(rest, Utf16::Little);
+		return (decode_utf16(rest, Utf16::Little), "UTF-16 LE");
 	}
 	if let Some(rest) = bytes.strip_prefix(&BOM_UTF16_BE) {
-		return decode_utf16(rest, Utf16::Big);
+		return (decode_utf16(rest, Utf16::Big), "UTF-16 BE");
 	}
 	match sniff_utf16(bytes) {
-		Some(order) => decode_utf16(bytes, order),
-		None => String::from_utf8_lossy(bytes).into_owned(),
+		Some(Utf16::Little) => (decode_utf16(bytes, Utf16::Little), "UTF-16 LE"),
+		Some(Utf16::Big) => (decode_utf16(bytes, Utf16::Big), "UTF-16 BE"),
+		None => (String::from_utf8_lossy(bytes).into_owned(), "UTF-8"),
 	}
 }
 
@@ -130,7 +139,7 @@ pub fn read_or_report(app: &AppHandle, path: &Path) -> Option<MarkDocument> {
 		Err(error) => {
 			app.dialog()
 				.message(format!("{}\n\n{error}", path.display()))
-				.title("Could not open file")
+				.title("无法打开文件")
 				.kind(MessageDialogKind::Error)
 				.show(|_| {});
 			None
@@ -145,10 +154,14 @@ pub fn read_or_report(app: &AppHandle, path: &Path) -> Option<MarkDocument> {
 /// It adds rather than replaces because the renderer owns the open set and follows up with
 /// `sync`, which is the source of truth; until it does, the documents already open there must
 /// keep reloading on save.
-pub fn open(app: &AppHandle, label: &str, path: &Path) {
+pub fn open(app: &AppHandle, label: &str, path: &Path) -> bool {
+	open_with_event(app, label, path, "document:opened")
+}
+
+fn open_with_event(app: &AppHandle, label: &str, path: &Path, event: &str) -> bool {
 	let path = resolve(path);
 	let Some(doc) = read_or_report(app, &path) else {
-		return;
+		return false;
 	};
 
 	note_recent(app, &path);
@@ -162,17 +175,20 @@ pub fn open(app: &AppHandle, label: &str, path: &Path) {
 		window.roots.set_document(&path);
 	});
 
-	let _ = app.emit_to(label, "document:opened", doc);
+	let sent = app.emit_to(label, event, doc).is_ok();
 
 	set_title(app, label, Some(&file_name(&path)));
+	sent
 }
 
 /// Opens each of `paths` in turn, as `open` does: each becomes a tab, and the last one is
 /// left showing — the order a file manager or a shell handed them over in.
-pub fn open_many(app: &AppHandle, label: &str, paths: &[PathBuf]) {
+pub fn open_many(app: &AppHandle, label: &str, paths: &[PathBuf]) -> bool {
+	let mut opened = false;
 	for path in paths {
-		open(app, label, path);
+		opened |= open(app, label, path);
 	}
+	opened
 }
 
 /// `open_many`, or — before the frontend has its listeners attached — queued for
@@ -192,7 +208,12 @@ pub fn open_when_ready(app: &AppHandle, label: &str, paths: Vec<PathBuf>) {
 			}
 		}
 	}
-	open_many(app, label, &paths);
+	// A single file from Explorer replaces the current tabs only after a successful read.
+	if let [path] = paths.as_slice() {
+		open_with_event(app, label, path, "document:replace");
+	} else {
+		open_many(app, label, &paths);
+	}
 }
 
 /// Replaces the window's open set with the renderer's: watches exactly `open`, and serves
@@ -349,6 +370,17 @@ mod tests {
 		bytes.extend_from_slice(b"# Title");
 		// The BOM must not survive: the renderer looks for `#` at the start of the first line.
 		assert_eq!(decode(&bytes), "# Title");
+	}
+
+	#[test]
+	fn reports_the_encoding_used_for_the_text() {
+		assert_eq!(decode_with_encoding(b"ASCII").1, "UTF-8");
+		assert_eq!(decode_with_encoding(&BOM_UTF8).1, "UTF-8 BOM");
+		for bom in [true, false] {
+			let title = "# A heading long enough to sniff";
+			assert_eq!(decode_with_encoding(&utf16(title, Utf16::Little, bom)).1, "UTF-16 LE");
+			assert_eq!(decode_with_encoding(&utf16(title, Utf16::Big, bom)).1, "UTF-16 BE");
+		}
 	}
 
 	#[test]

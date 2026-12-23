@@ -54,10 +54,7 @@
 	try {
 		log('');
 		log('--- document loading ---');
-		// The sample in particular, not just a document: the restored session's tab and the
-		// command line's first file are painted on the way to it, and on a slow machine the
-		// checks below would otherwise read one of those. The title changes as the document is
-		// rendered, so once it names the sample the sample is what is in the DOM.
+		// The final command-line file is the one that must be visible.
 		const sampleName = String(smoke.file ?? '').split(/[\\/]/).pop();
 		await waitFor('the sample rendered', () =>
 			!!sampleName && document.title.startsWith(sampleName + ' ')
@@ -250,7 +247,7 @@
 		// The blockquote fix only shows up in an RTL context — in LTR the logical and physical
 		// edges are the same one, so an LTR document cannot tell the two apart. Probe with a
 		// throwaway element rather than asserting a width, which Chromium snaps to device
-		// pixels (5px reads back as 4.667px at 1.5x).
+		// pixels (3px reads back as 2.667px at 1.5x).
 		const probe = document.createElement('blockquote');
 		probe.setAttribute('dir', 'rtl');
 		document.getElementById('markdown-body').appendChild(probe);
@@ -262,9 +259,9 @@
 		};
 		probe.remove();
 		check('an RTL blockquote puts its bar on the right edge',
-			rtlBar.right > 4 && rtlBar.left === 0, JSON.stringify(rtlBar));
+			rtlBar.right > 2 && rtlBar.left === 0, JSON.stringify(rtlBar));
 		check('an RTL blockquote pads the side its bar is on',
-			rtlBar.padStart === 10, JSON.stringify(rtlBar));
+			rtlBar.padStart === 19, JSON.stringify(rtlBar));
 
 		log('');
 		log('--- find bar ---');
@@ -311,9 +308,9 @@
 			linkColor: getComputedStyle(document.querySelector('#markdown-body p a')).color,
 		};
 		check('light theme sets vscode-light', light.cls.includes('vscode-light'));
-		check('light theme background is light', light.bg === 'rgb(255, 255, 255)', light.bg);
-		check('theme variables reach the copied markdown.css', light.codeBg === 'rgb(243, 243, 243)', light.codeBg);
-		check('links are themed', light.linkColor === 'rgb(0, 95, 184)', light.linkColor);
+		check('light theme background is light', light.bg === 'rgb(254, 254, 255)', light.bg);
+		check('code uses the reading palette', light.codeBg === 'rgb(244, 246, 250)', light.codeBg);
+		check('links are themed', light.linkColor === 'rgb(69, 106, 188)', light.linkColor);
 
 		// Mermaid re-renders on theme change; let it settle before moving on.
 		await waitFor('mermaid redraw in light theme', () =>
@@ -324,11 +321,44 @@
 
 		log('');
 		log('--- panes ---');
+		const outline = document.getElementById('outline');
+		const leftOfPage = () => outline.getBoundingClientRect().left === 0
+			&& outline.getBoundingClientRect().right <= viewer.getBoundingClientRect().left + 1;
+		check('outline is on the left', leftOfPage());
+		check('Chinese toolbar and outline', document.documentElement.lang === 'zh-CN'
+			&& outline.querySelector('.pane-header').textContent === '大纲'
+			&& document.getElementById('btn-open-file').getAttribute('aria-label') === '打开文件');
+		const element = id => document.getElementById(id);
+		check('the tabs share a single toolbar', element('toolbar').contains(element('tab-strip'))
+			&& element('toolbar').offsetHeight === 54);
+		check('status is beneath the reading column', element('status').offsetLeft === viewer.offsetLeft
+			&& element('status').offsetTop >= viewer.offsetTop + viewer.offsetHeight - 1
+			&& element('doc-title').textContent.endsWith('kitchen-sink.md')
+			&& element('encoding').textContent === 'UTF-8');
+		check('the progress meter follows scrolling', parseInt(element('percent').textContent, 10) > 0);
+		const textStyle = getComputedStyle(element('markdown-body'));
+		check('soft desktop type defaults', textStyle.fontSize === '16px'
+			&& Math.abs(parseFloat(textStyle.lineHeight) - 29.6) < .1 && textStyle.color === 'rgb(48, 54, 64)');
+		element('status-font').click();
+		element('larger').click();
+		check('status opens typography and adjusts size', !element('typography').hidden
+			&& textStyle.fontSize === '17px' && element('status-font').textContent === '17 px');
+		document.querySelector('button[data-style="compact"]').click();
+		check('compact type applies to the document', textStyle.fontSize === '15px');
+		document.querySelector('button[data-style="soft"]').click();
+		element('status-font').click();
+		element('doc-title').click();
+		check('file info shows the full path', !element('info').hidden
+			&& element('info-path').textContent === element('doc-title').title);
+		element('doc-title').click();
+		check('soft type restored', textStyle.fontSize === '16px' && element('typography').hidden);
 		document.getElementById('btn-toggle-sidebar').click();
 		check('sidebar toggles on', document.body.classList.contains('has-sidebar'));
 		check('outline still on', document.body.classList.contains('has-outline'));
 
 		log('');
+		check('file list and outline share the left column without overlap', leftOfPage()
+			&& document.getElementById('sidebar').getBoundingClientRect().bottom <= outline.getBoundingClientRect().top + 1);
 		log('--- tabs ---');
 		// Before the folder is opened on purpose: once it is, the whole repository is a resource
 		// root, and an image beside another tab's document would load whether or not the roots
@@ -362,32 +392,48 @@
 		/** What the menu does for an accelerator: the same event, from the page instead of Rust. */
 		const emitCommand = channel => invoke('plugin:event|emit', { event: channel, payload: null });
 
+		if (document.body.classList.contains('custom-frame')) {
+			const popup = element('app-menu');
+			const trigger = element('btn-menu');
+			const press = key => window.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+			const command = id => popup.querySelector('[data-command="' + id + '"]');
+			trigger.click();
+			check('custom menu opens with four groups', !popup.hidden && popup.querySelectorAll('button').length === 4);
+			press('ArrowDown');
+			press('ArrowDown');
+			press('ArrowRight');
+			check('view submenu reflects outline state', command('toggle_toc')?.getAttribute('aria-checked') === 'true');
+			popup.querySelector('[aria-label="主题"]')?.click();
+			check('third level reflects active theme', command('theme_light')?.getAttribute('aria-checked') === 'true');
+			press('Escape');
+			check('escape closes only the innermost menu', popup.children.length === 2);
+			command('typography')?.click();
+			await waitFor('menu command dispatch', () => !element('typography').hidden).catch(() => null);
+			check('menu invokes reading preferences', popup.hidden && !element('typography').hidden);
+			if (!element('typography').hidden) {
+				element('btn-type').click();
+			}
+			trigger.click();
+			viewer.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+			check('outside press dismisses menu', popup.hidden && trigger.getAttribute('aria-expanded') === 'false');
+		}
+
 		const strip = document.getElementById('tab-strip');
 		// smoke-documents.mjs leaves a session from a "previous run" — a.md, and a file deleted
 		// since — and launches with two files: the b.md fixture, then the sample.
-		await waitFor('the start-up tabs', () => tabEls().length === 3 && kitchenShowing())
+		await waitFor('the start-up tabs', () => tabEls().length === 2 && kitchenShowing())
 			.catch(() => null);
 		const startTabs = tabEls();
-		check('the previous session\'s tabs are restored', tabPath(startTabs[0]).endsWith('/tabs/a.md'), tabState());
-		check('... less any whose file has gone since', !tabFor('tabs/deleted-since.md'), tabState());
-		check('each file on the command line gets a tab, in order, after them',
-			startTabs.length === 3 && tabPath(startTabs[1]).endsWith('/tabs/b.md')
-				&& tabPath(startTabs[2]).endsWith('/samples/kitchen-sink.md'),
-			tabState());
+		check('launching with files skips all previous tabs',
+			!tabFor('tabs/a.md') && !tabFor('tabs/deleted-since.md'), tabState());
+		check('each requested file gets a tab, in order',
+			startTabs.length === 2 && tabPath(startTabs[0]).endsWith('/tabs/b.md')
+				&& tabPath(startTabs[1]).endsWith('/samples/kitchen-sink.md'), tabState());
 		check('the last file on the command line is the one showing', kitchenShowing(), tabState());
 		check('the start-up tabs are pinned, not previews',
-			startTabs.length === 3 && startTabs.every(tab => !tab.classList.contains('preview')), tabState());
-
-		// The restored tab has never been shown, so it has not been read; activating it does that.
-		mouse(tabFor('tabs/a.md'), 'click');
-		await waitFor('the restored tab to show', () => showing('tabs/a.md', 'Tabs fixture A')).catch(() => null);
-		check('a restored tab shows its document once activated', showing('tabs/a.md', 'Tabs fixture A'), tabState());
-		await waitFor('its scroll to be restored', () => Math.abs(viewer.scrollTop - 300) <= 2).catch(() => null);
-		check('... where the previous run left it', Math.abs(viewer.scrollTop - 300) <= 2,
-			`at ${viewer.scrollTop}, wanted 300`);
+			startTabs.length === 2 && startTabs.every(tab => !tab.classList.contains('preview')), tabState());
 
 		// The rest of this section counts tabs from the sample alone.
-		mouse(tabFor('tabs/a.md')?.querySelector('.tab-close'), 'click');
 		mouse(tabFor('tabs/b.md')?.querySelector('.tab-close'), 'click');
 		await waitFor('the sample to show again', () => kitchenShowing()).catch(() => null);
 		check('closing the extra start-up tabs leaves the sample', tabEls().length === 1 && kitchenShowing(), tabState());
@@ -523,7 +569,7 @@
 		check('... and hides the tab strip', getComputedStyle(strip).display === 'none',
 			getComputedStyle(strip).display);
 		check('... and the title names no document', document.title === 'MarkReader'
-			&& document.getElementById('doc-title').textContent === 'No document',
+			&& document.getElementById('doc-title').textContent === '未打开文档',
 			`${document.title} / ${document.getElementById('doc-title').textContent}`);
 
 		await emitCommand('command:reopenClosedTab').catch(error => log(`        (emit failed: ${error})`));

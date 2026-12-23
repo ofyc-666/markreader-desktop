@@ -1,8 +1,8 @@
 {
 	"$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
 	"productName": "MarkReader",
-	"version": "0.2.2",
-	"identifier": "com.markreader.desktop",
+	"version": "0.3.0",
+	"identifier": "io.github.ofyc-666.markreader.zh",
 	"build": {
 		"frontendDist": "../out/renderer",
 		"beforeDevCommand": "npm run build",
@@ -17,13 +17,18 @@
 	"bundle": {
 		"active": true,
 		"targets": ["nsis", "deb", "appimage"],
-		"publisher": "DigiGate",
-		"copyright": "Copyright (C) 2026 DigiGate",
+		"publisher": "ofyc-666",
+		"copyright": "Copyright (C) 2026 DigiGate and ofyc-666",
 		"category": "Utility",
 		"shortDescription": "Markdown reader",
 		"longDescription": "A standalone Markdown reader built from VS Code's Markdown preview.",
 		"license": "GPL-3.0-only",
 		"licenseFile": "../LICENSE",
+		"resources": {
+			"../LICENSE": "licenses/GPL-3.0.txt",
+			"../licenses/NOTICE.md": "licenses/NOTICE.md",
+			"../licenses/vscode.txt": "licenses/vscode.txt"
+		},
 		"icon": [
 			"icons/32x32.png",
 			"icons/128x128.png",
@@ -34,8 +39,8 @@
 		"fileAssociations": [
 			{
 				"ext": ["md", "markdown"],
-				"name": "Markdown Document",
-				"description": "Markdown Document",
+				"name": "MarkReaderZH.Markdown",
+				"description": "Markdown 文档",
 				"mimeType": "text/markdown",
 				"role": "Viewer"
 			}
@@ -56,7 +61,7 @@
 			"nsis": {
 				"installMode": "currentUser",
 				"compression": "lzma",
-				"languages": ["English"]
+				"languages": ["SimpChinese"]
 			}
 		}
 	}

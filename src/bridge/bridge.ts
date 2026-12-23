@@ -118,7 +118,17 @@ const api: MarkReaderApi = {
 	noteRecentDocument: (filePath: string): Promise<void> =>
 		invoke('note_recent_document', { path: filePath }),
 
-	onDocumentOpened: (h: (doc: MarkDocument) => void) => subscribe('document:opened', h),
+	documentReady: () => invoke<void>('document_ready'),
+	...('__MR_FRAME__' in window ? {
+		windowAction: (action: string) => invoke<boolean>('window_action', { action }),
+		frame: window.__MR_FRAME__ as MarkReaderApi['frame'],
+		menuAction: (id: string) => invoke<void>('menu_action', { id }),
+	} : {}),
+	onDocumentOpened: h => {
+		const append = subscribe<MarkDocument>('document:opened', doc => h(doc));
+		const replace = subscribe<MarkDocument>('document:replace', doc => h(doc, true));
+		return () => { append(); replace(); };
+	},
 	onDocumentChanged: (h: (doc: MarkDocument) => void) => subscribe('document:changed', h),
 	onFolderOpened: (h: (payload: FolderPayload) => void) => subscribe('folder:opened', h),
 	onCommand: (channel: string, h: (payload: unknown) => void) => subscribe(channel, h),
@@ -162,7 +172,7 @@ void getCurrentWebview().onDragDropEvent(event => {
 
 // ----------------------------------------------------------------------------- hand-off
 
-// Tells the backend the window can be shown and any start-up document flushed. Deferred by
+// Requests the start-up documents once listeners are live. Deferred by
 // a macrotask so the renderer module (which runs right after this one) has registered its
 // own listeners, then awaited so all of them are actually live on the Rust side.
 setTimeout(() => {

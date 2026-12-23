@@ -1,8 +1,8 @@
 {
   "name": "markreader",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "private": true,
-  "description": "A standalone Markdown reader built from VS Code's Markdown preview",
+  "description": "MarkReader 中文版 · Windows Markdown 阅读器",
   "type": "commonjs",
   "bin": {
     "markreader": "bin/markreader.js"
@@ -35,13 +35,14 @@
     "vscode"
   ],
   "author": "DigiGate",
+  "contributors": ["ofyc-666"],
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/usamaiqb/markreader-desktop.git"
+    "url": "git+https://github.com/ofyc-666/markreader-desktop.git"
   },
-  "bugs": "https://github.com/usamaiqb/markreader-desktop/issues",
-  "homepage": "https://github.com/usamaiqb/markreader-desktop#readme",
+  "bugs": "https://github.com/ofyc-666/markreader-desktop/issues",
+  "homepage": "https://github.com/ofyc-666/markreader-desktop#readme",
   "devDependencies": {
     "@tauri-apps/api": "^2.9.0",
     "@tauri-apps/cli": "^2.9.1",

@@ -85,10 +85,10 @@ export function createTabStrip(container: HTMLElement, model: TabsModel): TabStr
 			element.dataset.id = String(tab.id);
 			element.setAttribute('role', 'tab');
 			element.setAttribute('aria-selected', String(tab === active));
-			element.title = tab.preview ? `${tab.path}\nPreview: double-click to keep it open` : tab.path;
+			element.title = tab.preview ? `${tab.path}\n预览中，双击可保留此标签页` : tab.path;
 			element.innerHTML =
 				`<span class="tab-label">${escapeHtml(name)}${dir ? `<span class="tab-dir">${escapeHtml(dir)}</span>` : ''}</span>`
-				+ '<button class="tab-close" title="Close (Ctrl+W)" aria-label="Close">'
+				+ '<button class="tab-close" title="关闭 (Ctrl+W)" aria-label="关闭">'
 				+ '<svg class="mr-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg>'
 				+ '</button>';
 			container.appendChild(element);

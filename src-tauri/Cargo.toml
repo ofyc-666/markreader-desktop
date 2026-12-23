@@ -1,10 +1,10 @@
 [package]
 name = "markreader"
-version = "0.2.2"
+version = "0.3.0"
 description = "A standalone Markdown reader built from VS Code's Markdown preview"
-authors = ["DigiGate"]
+authors = ["DigiGate", "ofyc-666"]
 license = "GPL-3.0-only"
-repository = "https://github.com/usamaiqb/markreader-desktop"
+repository = "https://github.com/ofyc-666/markreader-desktop"
 edition = "2021"
 rust-version = "1.82"
 

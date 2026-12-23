@@ -42,6 +42,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 export interface MarkDocument {
+	readonly encoding?: string;
 	readonly path: string;
 	readonly text: string;
 }
@@ -141,7 +142,11 @@ export interface MarkReaderApi extends DocumentHost {
 	 * list. `openPath` does this on its own.
 	 */
 	noteRecentDocument(filePath: string): Promise<void>;
-	onDocumentOpened(h: (doc: MarkDocument) => void): () => void;
+	documentReady?(): Promise<void>;
+	windowAction?(action: 'drag' | 'maximize' | 'minimize' | 'close' | 'state'): Promise<boolean>;
+	readonly frame?: { readonly versions: string; readonly devtools: boolean };
+	menuAction?(id: string): Promise<void>;
+	onDocumentOpened(h: (doc: MarkDocument, replace?: boolean) => void): () => void;
 	onDocumentChanged(h: (doc: MarkDocument) => void): () => void;
 	onFolderOpened(h: (payload: FolderPayload) => void): () => void;
 	onCommand(channel: string, h: (payload: unknown) => void): () => void;

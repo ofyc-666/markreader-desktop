@@ -16,6 +16,14 @@ const ZOOM_STEP: f64 = 1.2;
 const ZOOM_MIN: f64 = 0.25;
 const ZOOM_MAX: f64 = 5.0;
 
+pub fn versions() -> String {
+	format!(
+		"应用框架 {} · 浏览器内核 {}",
+		tauri::VERSION,
+		tauri::webview_version().unwrap_or_else(|_| "未知".into())
+	)
+}
+
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 	let item = |id: &str, label: &str, accelerator: Option<&str>| {
 		let mut builder = MenuItemBuilder::with_id(id, label);
@@ -25,70 +33,68 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 		builder.build(app)
 	};
 
-	let file = SubmenuBuilder::new(app, "&File")
-		.item(&item("open_file", "Open File…", Some("CmdOrCtrl+O"))?)
-		.item(&item("open_folder", "Open Folder…", Some("CmdOrCtrl+Shift+O"))?)
+	let file = SubmenuBuilder::new(app, "文件")
+		.item(&item("open_file", "打开文件…", Some("CmdOrCtrl+O"))?)
+		.item(&item("open_folder", "打开文件夹…", Some("CmdOrCtrl+Shift+O"))?)
 		.separator()
-		.item(&item("reload", "Reload Document", Some("CmdOrCtrl+R"))?)
+		.item(&item("file_info", "文件信息", None)?)
+		.item(&item("reload", "重新加载文档", Some("CmdOrCtrl+R"))?)
 		.separator()
-		.item(&item("close_tab", "Close Tab", Some("CmdOrCtrl+W"))?)
-		.item(&item("reopen_closed_tab", "Reopen Closed Tab", Some("CmdOrCtrl+Shift+T"))?)
+		.item(&item("close_tab", "关闭标签页", Some("CmdOrCtrl+W"))?)
+		.item(&item("reopen_closed_tab", "重新打开关闭的标签页", Some("CmdOrCtrl+Shift+T"))?)
 		.separator();
 	// Cmd+W closes a tab now, as it does in every tabbed Mac app, so closing the window moves to
 	// Cmd+Shift+W. The predefined item cannot be rebound, hence one of our own.
 	let file = if cfg!(target_os = "macos") {
-		file.item(&item("close_window", "Close Window", Some("CmdOrCtrl+Shift+W"))?)
+		file.item(&item("close_window", "关闭窗口", Some("CmdOrCtrl+Shift+W"))?)
 	} else {
-		file.quit()
+		file.quit_with_text("退出")
 	}
 	.build()?;
 
-	let edit = SubmenuBuilder::new(app, "&Edit")
-		.copy()
-		.select_all()
+	let edit = SubmenuBuilder::new(app, "编辑")
+		.copy_with_text("复制")
+		.select_all_with_text("全选")
 		.separator()
-		.item(&item("find", "Find in Document…", Some("CmdOrCtrl+F"))?)
+		.item(&item("find", "在文档中查找…", Some("CmdOrCtrl+F"))?)
 		.build()?;
 
-	let theme = SubmenuBuilder::new(app, "Theme")
-		.item(&item("theme_system", "Follow System", None)?)
-		.item(&item("theme_light", "Light", None)?)
-		.item(&item("theme_dark", "Dark", None)?)
+	let theme = SubmenuBuilder::new(app, "主题")
+		.item(&item("theme_system", "跟随系统", None)?)
+		.item(&item("theme_light", "浅色", None)?)
+		.item(&item("theme_dark", "深色", None)?)
 		.build()?;
 
-	let front_matter = SubmenuBuilder::new(app, "Render Front Matter")
-		.item(&item("front_matter_table", "As Table", None)?)
-		.item(&item("front_matter_code", "As Code Block", None)?)
-		.item(&item("front_matter_hide", "Hide", None)?)
+	let front_matter = SubmenuBuilder::new(app, "文档元数据")
+		.item(&item("front_matter_table", "显示为表格", None)?)
+		.item(&item("front_matter_code", "显示为代码块", None)?)
+		.item(&item("front_matter_hide", "隐藏", None)?)
 		.build()?;
 
-	let view = SubmenuBuilder::new(app, "&View")
-		.item(&item("toggle_sidebar", "Toggle Sidebar", Some("CmdOrCtrl+B"))?)
-		.item(&item("toggle_toc", "Toggle Outline", Some("CmdOrCtrl+Shift+B"))?)
+	let view = SubmenuBuilder::new(app, "视图")
+		.item(&item("toggle_sidebar", "显示或隐藏文件列表", Some("CmdOrCtrl+B"))?)
+		.item(&item("toggle_toc", "显示或隐藏大纲", Some("CmdOrCtrl+Shift+B"))?)
 		.separator()
+		.item(&item("typography", "阅读排版…", None)?)
 		.item(&theme)
-		.item(&item("cycle_theme", "Toggle Light/Dark", Some("CmdOrCtrl+K"))?)
+		.item(&item("cycle_theme", "切换浅色与深色模式", Some("CmdOrCtrl+K"))?)
 		.separator()
-		.item(&item("word_wrap", "Word Wrap in Code Blocks", None)?)
-		.item(&item("math", "Math (KaTeX)", None)?)
-		.item(&item("mermaid", "Mermaid Diagrams", None)?)
+		.item(&item("word_wrap", "代码块自动换行", None)?)
+		.item(&item("math", "数学公式", None)?)
+		.item(&item("mermaid", "流程图与图表", None)?)
 		.item(&front_matter)
 		.separator()
-		.item(&item("zoom_reset", "Reset Zoom", Some("CmdOrCtrl+0"))?)
-		.item(&item("zoom_in", "Zoom In", Some("CmdOrCtrl+="))?)
-		.item(&item("zoom_out", "Zoom Out", Some("CmdOrCtrl+-"))?)
+		.item(&item("zoom_reset", "重置缩放", Some("CmdOrCtrl+0"))?)
+		.item(&item("zoom_in", "放大", Some("CmdOrCtrl+="))?)
+		.item(&item("zoom_out", "缩小", Some("CmdOrCtrl+-"))?)
 		.separator()
-		.item(&item("fullscreen", "Toggle Full Screen", Some("F11"))?)
-		.item(&item("devtools", "Toggle Developer Tools", Some("CmdOrCtrl+Shift+I"))?)
+		.item(&item("fullscreen", "切换全屏", Some("F11"))?)
+		.item(&item("devtools", "显示或隐藏开发者工具", Some("CmdOrCtrl+Shift+I"))?)
 		.build()?;
 
-	let versions = format!(
-		"Tauri {} · WebView {}",
-		tauri::VERSION,
-		tauri::webview_version().unwrap_or_else(|_| "unknown".into())
-	);
-	let help = SubmenuBuilder::new(app, "&Help")
-		.item(&item("about", "About MarkReader", None)?)
+	let versions = versions();
+	let help = SubmenuBuilder::new(app, "帮助")
+		.item(&item("about", "关于 MarkReader", None)?)
 		.item(
 			&MenuItemBuilder::with_id("versions", versions)
 				.enabled(false)
@@ -108,7 +114,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 			.hide_others()
 			.show_all()
 			.separator()
-			.quit()
+			.quit_with_text("退出")
 			.build()?;
 		menu = menu.item(&app_menu);
 	}
@@ -122,6 +128,8 @@ pub fn handle_event(app: &AppHandle, id: &str) {
 	match id {
 		"open_file" => commands::pick_file(app, WINDOW_LABEL),
 		"open_folder" => commands::pick_folder(app, WINDOW_LABEL),
+		"file_info" => emit(app, "command:fileInfo", ()),
+		"typography" => emit(app, "command:typography", ()),
 		"reload" => emit(app, "command:reloadDocument", ()),
 		"close_tab" => emit(app, "command:closeTab", ()),
 		"reopen_closed_tab" => emit(app, "command:reopenClosedTab", ()),

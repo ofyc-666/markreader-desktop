@@ -14,7 +14,6 @@
 import {
 	getConfig,
 	onConfigChanged,
-	parseConfig,
 	serializeConfig,
 	setConfig,
 	type FrontMatterRenderStyle,
@@ -29,7 +28,8 @@ import {
 	type TreeEntry,
 } from './host';
 import { escapeHtml } from './markdown-language-features/util/dom';
-import { basename, dirname, samePath } from './paths';
+import { setupChrome } from './chrome';
+import { basename, samePath } from './paths';
 import { TabsModel, type OpenOptions } from './tabs/model';
 import { createTabStrip } from './tabs/strip';
 
@@ -62,20 +62,22 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 	// Settings from the previous run, before anything is painted: the host has already read
 	// them off disk, so `applyTheme()` below applies the stored theme rather than the default.
 	// First, too, because whether to restore the last session is one of them.
-	setConfig(parseConfig(api.settings));
+	setupChrome(view, api);
 
 	let rootPath: string | undefined;
 	let treeEntries: readonly TreeEntry[] = [];
 	let headings: readonly HeadingInfo[] = [];
 	let activeSlug: string | undefined;
+	const narrow = window.matchMedia('(max-width: 690px)');
+	const tocButtons = new Map<string, HTMLElement>();
 
 	// ---------------------------------------------------------------------- file list
 
 	function renderFileList(): void {
 		if (!treeEntries.length) {
 			el.fileList.innerHTML = rootPath
-				? '<div class="pane-empty">No Markdown files found in this folder.</div>'
-				: '<div class="pane-empty">No folder open. Use <strong>Folder</strong> to pick one.</div>';
+				? '<div class="pane-empty">此文件夹中没有 Markdown 文件。</div>'
+				: '<div class="pane-empty">点击上方的“打开文件夹”选择要浏览的目录。</div>';
 			return;
 		}
 
@@ -85,7 +87,7 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 			: treeEntries;
 
 		if (!matches.length) {
-			el.fileList.innerHTML = '<div class="pane-empty">No files match the filter.</div>';
+			el.fileList.innerHTML = '<div class="pane-empty">未找到匹配的文件。</div>';
 			return;
 		}
 
@@ -103,7 +105,10 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 			const dir = entry.relativePath.slice(0, entry.relativePath.length - entry.name.length);
 			button.innerHTML = `<span>${dir ? `<span class="file-dir">${escapeHtml(dir)}</span>` : ''}${escapeHtml(entry.name)}</span>`;
 			// Browsing the list previews; a double-click keeps the tab, as in VS Code's explorer.
-			button.addEventListener('click', () => void openInTab(entry.path, { mode: 'preview' }));
+			button.addEventListener('click', () => {
+				void openInTab(entry.path, { mode: 'preview' });
+				collapseDrawer();
+			});
 			button.addEventListener('dblclick', () => void openInTab(entry.path, { mode: 'pinned' }));
 			el.fileList.appendChild(button);
 		}
@@ -112,8 +117,12 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 	// ------------------------------------------------------------------------ outline
 
 	function renderToc(): void {
+		tocButtons.clear();
+		const hasTitle = headings[0]?.level === 1 && headings.slice(1).every(heading => heading.level > 1);
+		const count = headings.length - Number(hasTitle);
+		document.getElementById('section-count')!.textContent = count ? `${count} 节` : '';
 		if (!headings.length) {
-			el.tocList.innerHTML = '<div class="pane-empty">No headings.</div>';
+			el.tocList.innerHTML = '<div class="pane-empty">暂无标题</div>';
 			return;
 		}
 
@@ -123,21 +132,29 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 			button.className = 'toc-entry';
 			button.dataset.level = String(heading.level);
 			button.dataset.slug = heading.slug;
-			button.textContent = heading.text || '(untitled)';
+			const label = document.createElement('span');
+			label.textContent = heading.text || '（无标题）';
+			button.appendChild(label);
 			button.title = heading.text;
-			button.addEventListener('click', () => view.revealSlug(heading.slug));
+			button.addEventListener('click', () => {
+				collapseDrawer();
+				view.revealSlug(heading.slug);
+			});
+			tocButtons.set(heading.slug, button);
 			el.tocList.appendChild(button);
 		}
 		markActiveTocEntry();
 	}
 
 	function markActiveTocEntry(): void {
-		for (const entry of el.tocList.querySelectorAll<HTMLElement>('.toc-entry')) {
-			const isActive = entry.dataset.slug === activeSlug;
-			entry.classList.toggle('active', isActive);
-			if (isActive) {
-				scrollIntoViewIfNeeded(entry, el.tocList);
-			}
+		const previous = el.tocList.querySelector('.active');
+		previous?.classList.remove('active');
+		previous?.removeAttribute('aria-current');
+		const entry = activeSlug && tocButtons.get(activeSlug);
+		if (entry) {
+			entry.classList.add('active');
+			entry.setAttribute('aria-current', 'true');
+			scrollIntoViewIfNeeded(entry, el.tocList);
 		}
 	}
 
@@ -154,13 +171,13 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 	function updateTitle(): void {
 		const current = view.currentDocument;
 		if (!current) {
-			el.docTitle.textContent = 'No document';
+			el.docTitle.textContent = '未打开文档';
+			el.docTitle.removeAttribute('title');
 			document.title = 'MarkReader';
 			return;
 		}
 		const name = basename(current.path);
-		const dir = dirname(current.path);
-		el.docTitle.innerHTML = `${escapeHtml(name)} <span class="dirname">— ${escapeHtml(dir)}</span>`;
+		el.docTitle.textContent = current.path.split(/[\\/]+/).slice(-3).join(' / ');
 		el.docTitle.title = current.path;
 		document.title = `${name} — MarkReader`;
 	}
@@ -464,9 +481,14 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 		}
 	});
 
+	let firstRender = true;
 	view.on('headings', next => {
 		headings = next;
 		renderToc();
+		if (firstRender && view.currentDocument) {
+			firstRender = false;
+			void api.documentReady?.();
+		}
 	});
 
 	view.on('activeHeading', slug => {
@@ -479,7 +501,7 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 	view.on('find', state => {
 		el.findCount.textContent = state.total
 			? `${state.index + 1} / ${state.total}`
-			: (state.query ? 'No results' : '0 / 0');
+			: (state.query ? '无匹配项' : '0 / 0');
 	});
 
 	view.on('theme', state => {
@@ -503,7 +525,10 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 			// The outline is the one pane whose visibility is a setting, so it is the one that
 			// has to be written back — otherwise it would be restored from a value nothing
 			// updates.
-			setConfig({ showToc: on });
+			// A temporary drawer must not change the wide layout.
+			if (!narrow.matches) {
+				setConfig({ showToc: on });
+			}
 			if (on) {
 				markActiveTocEntry();
 			}
@@ -519,9 +544,12 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 
 	// Opened from outside the page — the dialog, the command line, a second launch, a drop. The
 	// host has read it fresh, so an already open tab takes the new text.
-	api.onDocumentOpened(doc => {
+	api.onDocumentOpened((doc, replace) => {
 		texts.set(keyOf(doc.path), doc);
 		openTab(doc.path, { mode: 'pinned' });
+		if (replace && tabs.active) {
+			tabs.closeOthers(tabs.active.id);
+		}
 	});
 
 	// Saved on disk. A background tab only stores the text, and shows it once activated.
@@ -555,6 +583,20 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 	document.getElementById('empty-open-file')!.addEventListener('click', () => void api.openFileDialog());
 	document.getElementById('empty-open-folder')!.addEventListener('click', () => void api.openFolderDialog());
 
+	function collapseDrawer(): void {
+		if (narrow.matches) {
+			togglePane('sidebar', false);
+			togglePane('outline', false);
+		}
+	}
+	document.getElementById('shade')!.addEventListener('click', collapseDrawer);
+	narrow.addEventListener('change', () => {
+		if (narrow.matches) {
+			collapseDrawer();
+		} else {
+			togglePane('outline', getConfig().showToc);
+		}
+	});
 	el.btnSidebar.addEventListener('click', () => togglePane('sidebar'));
 	el.btnOutline.addEventListener('click', () => togglePane('outline'));
 
@@ -701,7 +743,7 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 	});
 
 	view.applyTheme();
-	togglePane('outline', getConfig().showToc);
+	togglePane('outline', !narrow.matches && getConfig().showToc);
 	view.setWordWrap(getConfig().wordWrap);
 	el.body.classList.toggle('no-document', !view.currentDocument);
 	updateTitle();
@@ -723,7 +765,7 @@ export function startDesktopShell({ view, api }: ShellOptions): DesktopShell {
 	};
 }
 
-const ABOUT_PATH = 'About MarkReader';
+const ABOUT_PATH = '关于 MarkReader';
 
 /** How long the session waits for scrolling to stop before it is written. */
 const SESSION_SAVE_DELAY = 1000;
@@ -743,39 +785,45 @@ function restoreTabs(api: MarkReaderApi): TabsModel {
 
 const ABOUT_DOCUMENT = `# MarkReader
 
-A standalone Markdown reader built from VS Code's Markdown preview.
+中文版 0.3.0 · Windows 独立阅读器
 
-## What was reused
+本版由 [ofyc-666](https://github.com/ofyc-666/markreader-desktop) 独立维护，基于 [usamaiqb 的 MarkReader v0.2.2](https://github.com/usamaiqb/markreader-desktop) 修改。感谢原作者和所有贡献者。
 
-| Piece | Origin |
+2026-12-24 更新：中文界面、左侧大纲、阅读排版、阅读进度与大文件分段加载。
+
+© 2026 DigiGate、ofyc-666 及贡献者。按 [GPL-3.0-only](https://github.com/ofyc-666/markreader-desktop/blob/main/LICENSE) 发布，不提供担保。[查看源码及发行记录](https://github.com/ofyc-666/markreader-desktop/releases)
+
+## 组件来源
+
+| 组件 | 来源 |
 | --- | --- |
-| Markdown engine | \`markdown-language-features/src/markdownEngine.ts\` |
-| Heading slugs | \`markdown-language-features/src/slugify.ts\` |
-| Front matter | \`markdown-language-features/src/extensions/yamlPreamble/\` |
-| Document styles | \`markdown-language-features/media/markdown.css\` |
-| Code highlighting | \`markdown-language-features/media/highlight.css\` |
-| Math | \`markdown-math\` |
-| Diagrams | \`mermaid-markdown-features\` |
+| Markdown 解析引擎 | \`markdown-language-features/src/markdownEngine.ts\` |
+| 标题锚点 | \`markdown-language-features/src/slugify.ts\` |
+| 文档元数据 | \`markdown-language-features/src/extensions/yamlPreamble/\` |
+| 文档样式 | \`markdown-language-features/media/markdown.css\` |
+| 代码高亮 | \`markdown-language-features/media/highlight.css\` |
+| 数学公式 | \`markdown-math\` |
+| 图表 | \`mermaid-markdown-features\` |
 
-Those files are MIT licensed, © Microsoft Corporation.
+以上文件采用 MIT 许可证，版权归 Microsoft Corporation 所有。
 
-## Shortcuts
+## 快捷键
 
-| Action | Key |
+| 操作 | 按键 |
 | --- | --- |
-| Open file | \`Ctrl+O\` |
-| Open folder | \`Ctrl+Shift+O\` |
-| Close tab | \`Ctrl+W\` |
-| Reopen closed tab | \`Ctrl+Shift+T\` |
-| Next / previous tab, by recent use | \`Ctrl+Tab\` / \`Ctrl+Shift+Tab\` |
-| Next / previous tab, by position | \`Ctrl+PgDn\` / \`Ctrl+PgUp\` |
-| Go to tab 1–8, or the last | \`Ctrl+1\` … \`Ctrl+8\`, \`Ctrl+9\` |
-| Toggle sidebar | \`Ctrl+B\` |
-| Toggle outline | \`Ctrl+Shift+B\` |
-| Find in document | \`Ctrl+F\` |
-| Toggle light/dark | \`Ctrl+K\` |
-| Reload document | \`Ctrl+R\` |
-| Zoom | \`Ctrl+\` / \`Ctrl-\` |
+| 打开文件 | \`Ctrl+O\` |
+| 打开文件夹 | \`Ctrl+Shift+O\` |
+| 关闭标签页 | \`Ctrl+W\` |
+| 重新打开关闭的标签页 | \`Ctrl+Shift+T\` |
+| 按最近使用顺序切换标签页 | \`Ctrl+Tab\` / \`Ctrl+Shift+Tab\` |
+| 切换到右侧或左侧标签页 | \`Ctrl+PgDn\` / \`Ctrl+PgUp\` |
+| 切换到第 1 至 8 个标签页或最后一个标签页 | \`Ctrl+1\` … \`Ctrl+8\`, \`Ctrl+9\` |
+| 显示或隐藏文件列表 | \`Ctrl+B\` |
+| 显示或隐藏大纲 | \`Ctrl+Shift+B\` |
+| 在文档中查找 | \`Ctrl+F\` |
+| 切换浅色与深色模式 | \`Ctrl+K\` |
+| 重新加载文档 | \`Ctrl+R\` |
+| 缩放 | \`Ctrl+\` / \`Ctrl-\` |
 `;
 
 /** The About tab's document. Not a file: the host is never asked to read it. */

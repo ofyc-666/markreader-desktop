@@ -25,6 +25,24 @@ const MARKDOWN_EXTENSIONS: &[&str] = &[
 /// Page-originated commands answer the window that called them, so the label is taken from
 /// the caller rather than assumed — the same code then serves a second window unchanged.
 #[tauri::command]
+pub fn window_action(window: WebviewWindow, action: &str) -> tauri::Result<bool> {
+	match action {
+		"drag" => window.start_dragging()?,
+		"minimize" => window.minimize()?,
+		"maximize" if window.is_maximized()? => window.unmaximize()?,
+		"maximize" => window.maximize()?,
+		"close" => return window.close().map(|_| false),
+		_ => {}
+	}
+	window.is_maximized()
+}
+
+#[tauri::command]
+pub fn menu_action(app: AppHandle, id: &str) {
+	crate::menu::handle_event(&app, id);
+}
+
+#[tauri::command]
 pub fn open_file_dialog(app: AppHandle, window: WebviewWindow) {
 	pick_file(&app, window.label());
 }
@@ -42,9 +60,9 @@ pub fn pick_file(app: &AppHandle, label: &str) {
 	// deadlock the event loop this command is dispatched from.
 	app.dialog()
 		.file()
-		.set_title("Open Markdown files")
-		.add_filter("Markdown", MARKDOWN_EXTENSIONS)
-		.add_filter("All Files", &["*"])
+		.set_title("打开 Markdown 文件")
+		.add_filter("Markdown 文档", MARKDOWN_EXTENSIONS)
+		.add_filter("所有文件", &["*"])
 		.pick_files(move |selection| {
 			let paths: Vec<_> = selection
 				.unwrap_or_default()
@@ -61,7 +79,7 @@ pub fn pick_folder(app: &AppHandle, label: &str) {
 	let label = label.to_owned();
 	app.dialog()
 		.file()
-		.set_title("Open folder")
+		.set_title("打开文件夹")
 		.pick_folder(move |selection| {
 			if let Some(root) = selection.and_then(|p| p.into_path().ok()) {
 				document::open_folder(&handle, &label, &root);
@@ -157,8 +175,6 @@ pub fn save_session(app: AppHandle, session: serde_json::Value) {
 /// wait here rather than race the listeners.
 #[tauri::command]
 pub fn frontend_ready(app: AppHandle, window: WebviewWindow, state: State<'_, AppState>) {
-	show_window(&app);
-
 	// Flagged before the queue is taken, so a file arriving in between is opened rather than
 	// queued behind a take that has already happened.
 	state.frontend_ready.store(true, Ordering::SeqCst);
@@ -167,9 +183,17 @@ pub fn frontend_ready(app: AppHandle, window: WebviewWindow, state: State<'_, Ap
 		.lock()
 		.map(|mut files| std::mem::take(&mut *files))
 		.unwrap_or_default();
-	document::open_many(&app, window.label(), &pending);
+	// When a file opens, wait for its first render. Errors and empty launches need a window too.
+	if !document::open_many(&app, window.label(), &pending) {
+		show_window(&app);
+	}
 
 	crate::smoke::start(&app);
+}
+
+#[tauri::command]
+pub fn document_ready(app: AppHandle) {
+	show_window(&app);
 }
 
 /// Shows the window the first time it is asked. The window starts hidden so the empty white

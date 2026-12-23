@@ -1,0 +1,8 @@
+{
+	"productName": "MarkReader 中文版",
+	"mainBinaryName": "markreader-zh",
+	"bundle": {
+		"shortDescription": "MarkReader 中文版",
+		"longDescription": "轻量的 Markdown 阅读器，支持中文排版、左侧大纲、数学公式和流程图。"
+	}
+}

@@ -57,7 +57,7 @@ jobs:
           # What can change the release binary or the installers beyond what the smoke test
           # already covers: bundle config, dependencies, the production build, packaged
           # metadata and icons, and this pipeline itself.
-          packaging='^(src-tauri/(tauri\.conf\.json|Cargo\.(toml|lock)|build\.rs|icons/|capabilities/)|package(-lock)?\.json$|build\.mjs$|build/|metadata/[^/]+\.xml$|\.github/workflows/)'
+          packaging='^(src-tauri/(tauri(\.windows)?\.conf\.json|Cargo\.(toml|lock)|build\.rs|icons/|capabilities/)|package(-lock)?\.json$|build\.mjs$|build/|metadata/[^/]+\.xml$|\.github/workflows/)'
 
           code=false
           if printf '%s\n' "$files" | grep -qvE "$docs"; then code=true; fi
@@ -200,7 +200,7 @@ jobs:
           retention-days: 7
           path: |
             src-tauri/target/release/markreader
-            src-tauri/target/release/markreader.exe
+            src-tauri/target/release/markreader-zh.exe
             src-tauri/target/release/bundle/**
 
   # The one check the main-branch ruleset requires. A matrix reports a check per OS, and a

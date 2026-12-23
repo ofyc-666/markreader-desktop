@@ -15,5 +15,5 @@ Closes #
 ## Checklist
 
 - [ ] PR title follows [Conventional Commits](https://www.conventionalcommits.org)
-- [ ] The [checks in CONTRIBUTING.md](https://github.com/usamaiqb/markreader-desktop/blob/main/.github/CONTRIBUTING.md#checks) pass, including the ones for what this PR changes
+- [ ] The [checks in CONTRIBUTING.md](https://github.com/ofyc-666/markreader-desktop/blob/main/.github/CONTRIBUTING.md#checks) pass, including the ones for what this PR changes
 - [ ] UI changes include screenshots (if applicable)

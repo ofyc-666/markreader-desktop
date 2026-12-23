@@ -216,3 +216,89 @@ table.frontmatter td > ul {
 	border-left: 0;
 	border-inline-start: 4px solid var(--vscode-editorError-foreground, #f48771);
 }
+
+/* Desktop reading styles. Leave the shared document defaults intact on other hosts. */
+.desktop .markdown-body {
+	color: var(--body);
+	font-family: var(--reading-font, var(--ui));
+	font-weight: var(--weight);
+	font-size: var(--size);
+	line-height: var(--leading);
+	letter-spacing: var(--track);
+	overflow-wrap: anywhere;
+	text-wrap: pretty;
+}
+.desktop .markdown-body :is(h1, h2, h3, h4, h5, h6) {
+	font-weight: var(--titleweight);
+	color: var(--ink);
+	line-height: 1.52;
+	text-wrap: balance;
+	padding: 0;
+	margin: 1.4em 0 .6em;
+}
+.desktop .markdown-body h1 { font-size: 1.84em; margin-bottom: 9px; border: none; }
+.desktop .markdown-body h2 { font-size: 1.36em; margin: 1.36em 0 .65em; border-bottom: 1px solid var(--softline); padding-bottom: .42em; }
+.desktop .markdown-body h3 { font-size: 1.14em; margin: 1.45em 0 .6em; }
+.desktop .markdown-body p { margin: .78em 0 0; }
+.desktop .markdown-body > :first-child, .desktop .markdown-body blockquote > :first-child { margin-top: 0; }
+.desktop .markdown-body :is(ul, ol) { margin-block: .6em; }
+.desktop .markdown-body strong { font-weight: var(--titleweight); color: var(--ink); }
+.desktop .markdown-body a { color: var(--blue); }
+.desktop .markdown-body a:hover { text-decoration: underline; }
+.desktop .markdown-body :not(pre) > code {
+	font: .9em/1.6 var(--mono);
+	background: var(--code);
+	color: var(--blue);
+	border-radius: 5px;
+	padding: 2px 5px;
+	letter-spacing: 0;
+}
+.desktop .markdown-body pre {
+	font: .84em/1.7 var(--mono);
+	background: var(--code);
+	color: var(--body);
+	border: 1px solid var(--line);
+	border-radius: 11px;
+	margin: 1.5em 0;
+	letter-spacing: 0;
+}
+.desktop .markdown-body pre[data-language] { padding: 0; overflow: hidden; }
+.desktop .markdown-body pre[data-language]::before {
+	content: attr(data-language);
+	display: block;
+	font: 12px/1.6 var(--ui);
+	padding: 8px 14px;
+	background: var(--hover);
+	color: var(--second);
+}
+.desktop .markdown-body pre > code {
+	display: block;
+	overflow: auto;
+	padding: 16px 20px;
+	font: inherit;
+	color: inherit;
+	background: transparent;
+}
+.desktop .markdown-body pre.hljs code > div { padding: 0; }
+.desktop .markdown-body .code-block-copy-button {
+	opacity: 1;
+	top: 4px;
+	right: 8px;
+	color: var(--blue);
+	background: transparent;
+	border: 0;
+	border-radius: 6px;
+}
+.desktop .markdown-body .code-block-copy-button:hover { background: var(--sheet); }
+.desktop .markdown-body blockquote {
+	margin: 14px 0;
+	padding: 13px 19px;
+	background: color-mix(in srgb, var(--wash) 48%, var(--sheet));
+	border-inline-start: 3px solid color-mix(in srgb, var(--brand) 58%, var(--sheet));
+	border-radius: 8px;
+	font-size: .95em;
+}
+.desktop .markdown-body :is(th, td) { padding: 8px 13px; border-color: var(--line); }
+.desktop .markdown-body th { background: var(--mist); color: var(--ink); font-weight: var(--titleweight); }
+.desktop .markdown-body .katex { letter-spacing: normal; }
+.desktop .markdown-body .katex-display { margin: 1.12em 0; overflow-x: auto; overflow-y: hidden; padding: 3px 0; }

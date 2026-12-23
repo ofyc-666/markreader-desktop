@@ -9,6 +9,8 @@ permissions:
 
 jobs:
   check-version:
+    # The Chinese fork publishes its verified Windows assets separately.
+    if: github.repository == 'usamaiqb/markreader-desktop'
     name: Version files in sync
     runs-on: ubuntu-24.04
     steps:

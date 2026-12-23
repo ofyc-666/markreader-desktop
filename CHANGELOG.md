@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com) and this project
 adheres to [Semantic Versioning](https://semver.org).
 
+## [0.3.0](https://github.com/ofyc-666/markreader-desktop/releases/tag/v0.3.0) · 中文版 · 2026-12-24
+
+这是由 [ofyc-666](https://github.com/ofyc-666) 维护的非官方分支，基于 [usamaiqb/markreader-desktop v0.2.2](https://github.com/usamaiqb/markreader-desktop/releases/tag/v0.2.2) 修改。以下历史版本属于上游项目。
+
+- 为 Windows x64 提供简体中文界面、菜单和安装程序，使用独立的应用标识及设置目录。
+- 合并标题栏与工具栏，左侧显示文件列表、大纲和阅读进度，底栏显示文件路径、编码和字号。
+- 增加紧凑、微柔和舒展三种排版，支持字号调整和深浅主题。
+- 从资源管理器打开单个文件时只显示当前文件。保留应用内多标签阅读和重新打开关闭标签页的快捷键。
+- 打开长文时优先显示开头，减少空状态闪现并改善大纲跟随滚动的效率。
+
 ## [0.2.2] - 2026-12-06
 
 ### Changed

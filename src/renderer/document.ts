@@ -75,6 +75,8 @@ export interface DocumentViewOptions {
 	 * document's: the view scrolls it and listens to it, and touches nothing else about it.
 	 */
 	readonly scroller?: HTMLElement;
+	/** Desktop can show the beginning of a long file while the rest is typeset. */
+	readonly progressiveOpen?: boolean;
 }
 
 /**
@@ -119,6 +121,7 @@ export class DocumentView {
 	private readonly root: HTMLElement;
 	private readonly host: DocumentHost;
 	private readonly scroll: ScrollArea;
+	private readonly progressiveOpen: boolean;
 
 	/**
 	 * The element carrying `vscode-dark` / `vscode-light` and `wordWrap`. This is the one
@@ -136,6 +139,7 @@ export class DocumentView {
 	private root_: string | undefined;
 	private headings: readonly HeadingInfo[] = [];
 	private activeSlug: string | undefined;
+	private headingNodes: HTMLElement[] = [];
 
 	/** Scroll offsets are restored per document, so revisiting a file lands where you left. */
 	private readonly scrollMemory = new Map<string, number>();
@@ -188,6 +192,7 @@ export class DocumentView {
 		this.root = options.root;
 		this.host = options.host;
 		this.scroll = scrollAreaOf(options.scroller);
+		this.progressiveOpen = !!options.progressiveOpen;
 		this.themeRoot = options.root.ownerDocument.body;
 
 		this.root.addEventListener('click', event => this.onLinkClick(event));
@@ -292,6 +297,32 @@ export class DocumentView {
 
 		this.doc = doc;
 		this.emit('document', doc);
+
+		// Only preview fresh opens at the top. Live reload, anchors and restored positions
+		// need the complete document. Parse the full source afterwards for cross-references.
+		const preview = this.progressiveOpen && !isSameDoc && !this.pendingFragment
+			&& !options.viewState && !this.scrollMemory.has(doc.path) && doc.text.length >= 65536;
+		const boundary = preview ? doc.text.lastIndexOf('\n', 6144) : -1;
+		if (boundary >= 1024) {
+			this.renderText(doc, doc.text.slice(0, boundary), true);
+			this.pendingScroll = undefined;
+			this.scroll.scrollTo(0, 'instant');
+			await new Promise<void>(resolve => {
+				// Hidden windows can suspend animation frames.
+				const timer = window.setTimeout(resolve, 100);
+				requestAnimationFrame(() => requestAnimationFrame(() => {
+					window.clearTimeout(timer);
+					resolve();
+				}));
+			});
+			if (seq !== this.documentSeq) {
+				return;
+			}
+			const top = this.scroll.scrollTop;
+			this.render();
+			this.scrollNextFrame(top);
+			return;
+		}
 		this.render();
 
 		if (this.pendingFragment && samePath(this.pendingFragment.path, doc.path)) {
@@ -391,8 +422,12 @@ export class DocumentView {
 			return;
 		}
 
-		const output = this.engine.render(this.doc.text, {
-			documentPath: this.doc.path,
+		this.renderText(this.doc, this.doc.text, false);
+	}
+
+	private renderText(doc: MarkDocument, text: string, preview: boolean): void {
+		const output = this.engine.render(text, {
+			documentPath: doc.path,
 			rootPath: this.root_,
 		});
 
@@ -400,13 +435,19 @@ export class DocumentView {
 
 		this.addCodeBlockCopyButtons();
 		this.wrapWideTables();
-		void this.renderMermaidBlocks();
+		if (!preview) {
+			void this.renderMermaidBlocks();
+		}
 		this.setHeadings(output.headings);
 		this.refreshFind();
 	}
 
 	private setHeadings(headings: readonly HeadingInfo[]): void {
 		this.headings = headings;
+		// Resolve the outline once per render. Layout may still change as images load.
+		const ids = new Set(headings.map(heading => heading.slug));
+		this.headingNodes = Array.from(this.root.querySelectorAll<HTMLElement>('h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]'))
+			.filter(node => ids.has(node.id));
 		this.emit('headings', headings);
 		this.updateActiveHeading();
 	}
@@ -423,12 +464,13 @@ export class DocumentView {
 	private addCodeBlockCopyButtons(): void {
 		for (const code of this.root.querySelectorAll('pre > code')) {
 			const pre = code.parentElement!;
+			pre.dataset.language = code.className.match(/(?:^|\s)language-([\w.+#-]+)/)?.[1] ?? '代码';
 
 			// Inject copy button if not already present
 			if (!pre.querySelector('.code-block-copy-button')) {
 				const button = document.createElement('button');
 				button.className = 'code-block-copy-button';
-				button.setAttribute('aria-label', 'Copy code block');
+				button.setAttribute('aria-label', '复制代码块');
 				button.appendChild(createCopyIcon());
 				button.addEventListener('click', async (e) => {
 					e.preventDefault();
@@ -549,7 +591,7 @@ export class DocumentView {
 				if (!block.querySelector('.mermaid-error')) {
 					const message = document.createElement('div');
 					message.className = 'mermaid-error';
-					message.textContent = `Mermaid diagram failed to render: ${(e as Error).message ?? e}`;
+					message.textContent = `图表渲染失败，错误详情：${(e as Error).message ?? e}`;
 					block.insertBefore(message, block.firstChild);
 				}
 			}
@@ -570,19 +612,18 @@ export class DocumentView {
 
 	private updateActiveHeading(): void {
 		// The active heading is the last one whose top edge is above the reading line.
-		let active: string | undefined;
-		for (const heading of this.headings) {
-			const node = this.elementById(heading.slug);
-			if (!node) {
-				continue;
-			}
+		let low = 0;
+		let high = this.headingNodes.length;
+		while (low < high) {
+			const mid = Math.floor((low + high) / 2);
+			const node = this.headingNodes[mid];
 			if (this.scroll.fromTop(node.getBoundingClientRect().top) <= READING_LINE) {
-				active = heading.slug;
+				low = mid + 1;
 			} else {
-				break;
+				high = mid;
 			}
 		}
-		active ??= this.headings[0]?.slug;
+		const active = this.headingNodes[low - 1]?.id ?? this.headings[0]?.slug;
 
 		if (active !== this.activeSlug) {
 			this.activeSlug = active;

@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const binaryName = process.platform === 'win32' ? 'markreader.exe' : 'markreader';
+const binaryName = process.platform === 'win32' ? 'markreader-zh.exe' : 'markreader';
 
 function exists(file) {
 	try {
@@ -31,7 +31,7 @@ function exists(file) {
 /** Where each platform installs the app, in the order we prefer them. */
 function installedApps() {
 	if (process.platform === 'win32') {
-		return [path.join(process.env.LOCALAPPDATA ?? '', 'MarkReader', 'MarkReader.exe')];
+		return [path.join(process.env.LOCALAPPDATA ?? '', 'MarkReader 中文版', binaryName)];
 	}
 	if (process.platform === 'darwin') {
 		return ['/Applications/MarkReader.app/Contents/MacOS/markreader'];

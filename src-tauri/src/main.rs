@@ -130,6 +130,9 @@ fn run() -> i32 {
 			commands::save_settings,
 			commands::save_session,
 			commands::frontend_ready,
+			commands::document_ready,
+			commands::window_action,
+			commands::menu_action,
 			smoke::smoke_report,
 			smoke::smoke_append,
 		])
@@ -145,9 +148,12 @@ fn run() -> i32 {
 				.on_navigation(move |url| allow_navigation(&handle, url))
 				// Stored settings, handed to the page before any of its own scripts run — see
 				// settings.rs.
-				.initialization_script(settings::init_script(app.handle()))
-				// And the tabs that were open at the last quit — see session.rs.
-				.initialization_script(session::init_script(app.handle()));
+				.initialization_script(settings::init_script(app.handle()));
+
+			// Opening a file never needs to inspect the previous session's paths.
+			if cli.files.is_empty() && settings::restore_session(app.handle()) {
+				builder = builder.initialization_script(session::init_script(app.handle()));
+			}
 
 			if cli.smoke_script.is_some() {
 				let scan_root = cli
@@ -165,9 +171,19 @@ fn run() -> i32 {
 				));
 			}
 
+			#[cfg(windows)]
+			{
+				let frame = serde_json::json!({
+					"versions": menu::versions(),
+					"devtools": cfg!(any(debug_assertions, feature = "devtools")),
+				});
+				builder = builder.decorations(false).initialization_script(format!("window.__MR_FRAME__ = {frame};"));
+			}
 			builder.build()?;
 
 			app.set_menu(menu::build(app.handle())?)?;
+			#[cfg(windows)]
+			app.hide_menu()?;
 
 			// If the frontend never reports in — a script error, say — show the window anyway
 			// rather than leaving an invisible process behind.

@@ -1,5 +1,16 @@
 # Third-party notices
 
+## MarkReader 中文版 0.3.0
+
+Based on [MarkReader v0.2.2](https://github.com/usamaiqb/markreader-desktop/tree/v0.2.2)
+by usamaiqb and contributors, Copyright (c) 2026 DigiGate.
+Modified by ofyc-666 on 2026-12-24 for Simplified Chinese, desktop navigation,
+typography, file opening behavior and Windows packaging. This fork is independently
+maintained under GPL-3.0-only, without warranty. Source and build instructions:
+https://github.com/ofyc-666/markreader-desktop/tree/v0.3.0
+
+## Upstream notices
+
 MarkReader as a whole is licensed under the GNU General Public License v3.0 (`LICENSE`).
 The files below are derived from MIT-licensed sources, so those portions remain MIT and
 are reproduced here with their original notices.

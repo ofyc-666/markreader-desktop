@@ -26,6 +26,8 @@ concurrency:
 # the upload is visible, and fail with "No artifacts named github-pages".
 jobs:
   build:
+    # The inherited site links to upstream installers.
+    if: github.repository == 'usamaiqb/markreader-desktop'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

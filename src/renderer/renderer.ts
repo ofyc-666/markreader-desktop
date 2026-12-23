@@ -35,6 +35,7 @@ const view = new DocumentView({
 	root: document.getElementById('markdown-body')!,
 	host,
 	scroller: document.getElementById('viewer')!,
+	progressiveOpen: true,
 });
 
 shell = startDesktopShell({ view, api });

@@ -7,7 +7,7 @@
 	that method was webview CSP nonces and asWebviewUri() rewriting, neither of which
 	applies here. The `.markdown-body` wrapper is kept, since markdown.css targets it.
 -->
-<html lang="en">
+<html lang="zh-CN">
 
 <head>
 	<meta charset="UTF-8">
@@ -28,90 +28,86 @@
 	<link rel="stylesheet" href="css/app.css">
 </head>
 
-<body class="vscode-dark wordWrap no-document">
-
-	<div id="toolbar">
-		<button class="mr-button" id="btn-open-file" title="Open File (Ctrl+O)">
-			<svg class="mr-icon" viewBox="0 0 16 16" aria-hidden="true">
-				<path d="M2 3.5h4l1.2 1.5H14v7.5H2z" />
-			</svg>
-			Open
-		</button>
-		<button class="mr-button" id="btn-open-folder" title="Open Folder (Ctrl+Shift+O)">
-			<svg class="mr-icon" viewBox="0 0 16 16" aria-hidden="true">
-				<path d="M1.5 4h4l1 1.5h8V13h-13z" />
-				<path d="M1.5 4V13" />
-			</svg>
-			Folder
-		</button>
-
-		<span class="mr-spacer"></span>
-
-		<button class="mr-button" id="btn-toggle-sidebar" title="Toggle Sidebar (Ctrl+B)" aria-pressed="false">
-			<svg class="mr-icon" viewBox="0 0 16 16" aria-hidden="true">
-				<rect x="1.5" y="2.5" width="13" height="11" rx="1" />
-				<path d="M6 2.5v11" />
-			</svg>
-		</button>
-		<button class="mr-button" id="btn-toggle-outline" title="Toggle Outline (Ctrl+Shift+B)" aria-pressed="false">
-			<svg class="mr-icon" viewBox="0 0 16 16" aria-hidden="true">
-				<path d="M3 4h10M5 8h8M7 12h6" />
-			</svg>
-		</button>
-
-		<span id="doc-title">No document</span>
-
-		<button class="mr-button" id="btn-find" title="Find in Document (Ctrl+F)">
-			<svg class="mr-icon" viewBox="0 0 16 16" aria-hidden="true">
-				<circle cx="7" cy="7" r="4.25" />
-				<path d="M10.2 10.2 14 14" />
-			</svg>
-		</button>
-		<button class="mr-button" id="btn-theme" title="Toggle Light/Dark (Ctrl+K)">
-			<svg class="mr-icon" viewBox="0 0 16 16" aria-hidden="true">
-				<path d="M13 9.6A5.6 5.6 0 0 1 6.4 3a5.6 5.6 0 1 0 6.6 6.6z" />
-			</svg>
-		</button>
-	</div>
-
-	<!-- Drawn by tabs/strip.ts. It spans the document column only, between the panes, as
-	     VS Code's tabs sit over the editor and not the sidebar. -->
-	<div id="tab-strip"></div>
-
-	<div id="sidebar">
-		<div class="pane-header">Files</div>
-		<input id="file-filter" type="search" placeholder="Filter files…" autocomplete="off" spellcheck="false">
-		<div class="pane-body" id="file-list">
-			<div class="pane-empty">No folder open. Use <strong>Folder</strong> to pick one.</div>
+<body class="desktop vscode-dark wordWrap no-document">
+	<header id="toolbar">
+		<svg class="brand" aria-hidden="true" viewBox="0 0 24 24"><rect x="0" y="0" width="24" height="24" rx="6" fill="currentColor"/><path fill="white" d="M4.5 6.1c2.9-.3 4.6.3 6.8 2v10.5c-2-1.6-3.9-2.2-6.8-1.9Zm8.2 2c2.2-1.7 3.9-2.3 6.8-2v10.6c-2.9-.3-4.8.3-6.8 1.9Z"/></svg>
+		<button id="btn-menu" aria-label="应用菜单" aria-haspopup="menu" aria-expanded="false" aria-controls="app-menu" title="应用菜单"><svg viewBox="0 0 24 24"><path d="M4 5.5h16M4 12h16M4 18.5h16"/></svg></button>
+		<button id="btn-toggle-sidebar" aria-label="文件列表" title="文件列表 (Ctrl+B)" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="2.7" y="4" width="18.6" height="16" rx="3"/><path d="M9.7 4v16"/></svg></button>
+		<button id="btn-toggle-outline" aria-label="文档大纲" title="文档大纲 (Ctrl+Shift+B)" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 5.5h16M9 12h11M9 18.5h8M4 12h.2M4 18.5h.2"/></svg></button>
+		<i></i>
+		<div id="tab-strip" aria-label="打开的文档"></div>
+		<div id="drag-space"></div>
+		<i></i>
+		<button id="btn-open-file" aria-label="打开文件" title="打开文件 (Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-7l-2-2H5a2 2 0 0 0-2 2Z"/></svg></button>
+		<button id="btn-find" aria-label="在文档中查找" title="在文档中查找 (Ctrl+F)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.9"/><path d="m16 16 5 5"/></svg></button>
+		<button id="btn-type" aria-label="阅读排版" title="阅读排版"><span>Aa</span></button>
+		<button id="btn-theme" aria-label="切换明暗" title="切换明暗 (Ctrl+K)"><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="moon" viewBox="0 0 24 24"><path d="M20.8 14A9.2 9.2 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg></button>
+		<div id="frame">
+			<button id="btn-minimize" title="最小化"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+			<button id="btn-maximize" title="最大化"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5"/></svg></button>
+			<button id="btn-close" title="关闭窗口"><svg viewBox="0 0 12 12"><path d="m1.5 1.5 9 9m0-9-9 9"/></svg></button>
 		</div>
-	</div>
+	</header>
 
-	<div id="outline">
-		<div class="pane-header">Outline</div>
-		<div class="pane-body" id="toc-list">
-			<div class="pane-empty">No headings.</div>
-		</div>
-	</div>
+	<aside id="rail">
+		<section id="sidebar">
+			<div class="pane-title"><span class="pane-header">文件</span><button id="btn-open-folder" title="打开文件夹 (Ctrl+Shift+O)">打开文件夹…</button></div>
+			<input id="file-filter" type="search" placeholder="筛选文件…" autocomplete="off" spellcheck="false">
+			<div class="pane-body" id="file-list"></div>
+		</section>
+		<section id="outline">
+			<div class="pane-title"><span class="pane-header">大纲</span><span id="section-count"></span></div>
+			<nav class="pane-body" id="toc-list" aria-label="文档大纲"></nav>
+		</section>
+		<div id="progress"><div><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2.5 5v14q5-2 9.5 1 4.5-3 9.5-1V5Q17 3 12 6v14"/></svg>阅读进度<output id="percent">0%</output></div><div><div id="track"></div></div></div>
+	</aside>
+	<button id="shade" aria-label="收起侧栏"></button>
 
+	<div id="app-menu" hidden></div>
 	<div id="find-bar">
-		<input id="find-input" type="text" placeholder="Find" autocomplete="off" spellcheck="false">
+		<input id="find-input" type="text" placeholder="查找" autocomplete="off" spellcheck="false">
 		<span id="find-count">0 / 0</span>
-		<button class="mr-button" id="find-prev" title="Previous Match (Shift+Enter)">
+		<button class="mr-button" id="find-prev" title="上一个匹配项 (Shift+Enter)">
 			<svg class="mr-icon" viewBox="0 0 16 16" aria-hidden="true">
 				<path d="M4 10l4-4 4 4" />
 			</svg>
 		</button>
-		<button class="mr-button" id="find-next" title="Next Match (Enter)">
+		<button class="mr-button" id="find-next" title="下一个匹配项 (Enter)">
 			<svg class="mr-icon" viewBox="0 0 16 16" aria-hidden="true">
 				<path d="M4 6l4 4 4-4" />
 			</svg>
 		</button>
-		<button class="mr-button" id="find-close" title="Close (Escape)">
+		<button class="mr-button" id="find-close" title="关闭 (Esc)">
 			<svg class="mr-icon" viewBox="0 0 16 16" aria-hidden="true">
 				<path d="M4 4l8 8M12 4l-8 8" />
 			</svg>
 		</button>
 	</div>
+
+	<footer id="status">
+		<button id="doc-title" aria-label="查看文件信息">未打开文档</button>
+		<span id="encoding"></span>
+		<button id="status-font" title="阅读排版" aria-label="调整正文字号"></button>
+	</footer>
+	<section id="typography" class="panel" hidden aria-label="阅读排版">
+		<strong>阅读排版</strong>
+		<div class="styles">
+			<button data-style="compact">紧凑</button>
+			<button data-style="soft">微柔</button>
+			<button data-style="open">舒展</button>
+		</div>
+		<div class="size-row">正文字号
+			<button id="smaller" aria-label="减小字号">−</button>
+			<output id="size-value"></output>
+			<button id="larger" aria-label="增大字号">+</button>
+		</div>
+	</section>
+	<section id="info" class="panel" hidden aria-label="文件信息">
+		<strong>文件信息</strong>
+		<div id="info-path"></div>
+		<div id="info-format"></div>
+		<button id="reveal">在文件夹中显示</button>
+	</section>
 
 	<!-- The document scrolls in here rather than the window, so the chrome around it stays put
 	     without the document having to know how tall the toolbar is. tabindex="-1" makes it
@@ -124,11 +120,11 @@
 				<path d="M3.5 1.5h6L12.5 4.5v10h-9z" />
 				<path d="M9.5 1.5v3h3M5.5 7.5h5M5.5 10h5M5.5 12h3" />
 			</svg>
-			<div class="empty-title">No document open</div>
-			<div>Drop a Markdown file here, or press <kbd>Ctrl</kbd>+<kbd>O</kbd></div>
+			<div class="empty-title">尚未打开文档</div>
+			<div>将 Markdown 文件拖到这里，或按 <kbd>Ctrl</kbd>+<kbd>O</kbd></div>
 			<div class="empty-actions">
-				<button class="mr-button" id="empty-open-file">Open File…</button>
-				<button class="mr-button" id="empty-open-folder">Open Folder…</button>
+				<button class="mr-button" id="empty-open-file">打开文件…</button>
+				<button class="mr-button" id="empty-open-folder">打开文件夹…</button>
 			</div>
 		</div>
 

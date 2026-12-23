@@ -7,7 +7,7 @@ before you change the renderer.
 
 Install:
 
-- Node.js 22.22+ or 24+ (CI uses 24)
+- Node.js 22.22.2+ or 24.15+ (CI uses 24)
 - The Rust toolchain (`rustup`)
 - Windows: the MSVC build tools and the WebView2 runtime. `npx tauri info` checks them.
 - Linux: the [Tauri v2 system dependencies](https://v2.tauri.app/start/prerequisites/), and
@@ -74,51 +74,17 @@ PR titles use [Conventional Commits](https://www.conventionalcommits.org) (`feat
 `docs:`, `refactor:`, `perf:`, `test:`, `build:`, `ci:`, `chore:`, `revert:`, `style:`). The
 title becomes the squashed commit on `main`, and its type sets the release-note label.
 
-## CI
+## CI and Windows releases
 
-`.github/workflows/ci.yml` runs on every PR and every push to `main`. A push to `main` runs
-everything. The `Detect changes` job decides what a PR runs:
+The upstream CI definition is retained for testing. This fork skips the upstream Pages
+deployment and automated cross-platform release jobs. Its Windows installers are published
+from a verified local build.
 
-| PR changes | CI runs |
-| --- | --- |
-| Docs only | Nothing |
-| Code | Static checks, and the smoke suite on Windows, Linux and macOS |
-| Packaging inputs | The above, and the installers |
-
-When you add a file that changes the package, add it to the patterns in `Detect changes`.
-
-`main` requires two checks: `Test, lint & build` and `Conventional Commit title`. If you rename
-either one, update the branch ruleset.
-
-## Release
-
-Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`. It checks the versions, re-tests,
-builds the Windows and Linux installers, and creates a GitHub Release. The release notes come
-from PR labels, so `CHANGELOG.md` is the only release text you write.
-
-```bash
-# 1. Branch from an up-to-date main
-git checkout main && git pull origin main
-git checkout -b release/v0.1.1
-
-# 2. Set "version" in package.json, then copy it to the other files
-npm run check:version -- --fix
-(cd src-tauri && cargo update -p markreader)   # --fix cannot update Cargo.lock
-npm run check:version                          # must print "All versions match"
-
-# 3. Add the version to the top of CHANGELOG.md, and add
-#    <release version="0.1.1" date="YYYY-MM-DD"/> first inside <releases> in
-#    metadata/io.github.usamaiqb.markreader-desktop.metainfo.xml
-
-# 4. Commit the release files and open a PR titled "chore(release): v0.1.1"
-git add package.json package-lock.json src-tauri/Cargo.toml src-tauri/Cargo.lock \
-        src-tauri/tauri.conf.json CHANGELOG.md metadata/io.github.usamaiqb.markreader-desktop.metainfo.xml
-git commit -m "chore(release): v0.1.1"
-git push -u origin release/v0.1.1
-
-# 5. After the PR merges, tag main
-git checkout main && git pull origin main
-npm run check:version
-git tag -a v0.1.1 -m "Release v0.1.1"
-git push origin v0.1.1
-```
+1. Update the version in `package.json`, run `npm run check:version -- --fix`, then
+   `cargo update -p markreader --manifest-path src-tauri/Cargo.toml` and `npm run check:version`.
+2. Update the About page, modification date, notices, README links, and changelog.
+3. Run the checks above and build with `npm run package:win`. Close any running copy of
+   the Chinese edition before `npm run verify:packaged`.
+4. Test the installer payload and compare its notices with `LICENSE` and `licenses/`.
+   Tag the verified commit. Publish the matching source, installer and SHA-256 checksums
+   together in GitHub Releases.

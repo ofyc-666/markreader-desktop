@@ -19,7 +19,7 @@ use crate::AppState;
 
 const FILE_NAME: &str = "settings.json";
 
-/// `%APPDATA%/com.markreader.desktop/settings.json` and its equivalents; the same directory Tauri
+/// `%APPDATA%/io.github.ofyc-666.markreader.zh/settings.json` and its equivalents; the same directory Tauri
 /// hands the rest of the app for per-user state.
 ///
 /// A `--smoke` run is redirected to its own scratch copy — see `Smoke::settings_path`.
@@ -47,6 +47,14 @@ pub(crate) fn read_json_at(path: Option<PathBuf>) -> String {
 		.filter(serde_json::Value::is_object)
 		.map(|value| value.to_string())
 		.unwrap_or_else(|| "null".to_owned())
+}
+
+/// Skip checking old paths on disk unless the reader opted into restoring tabs.
+pub fn restore_session(app: &AppHandle) -> bool {
+	serde_json::from_str::<serde_json::Value>(&read_json_at(file(app)))
+		.ok()
+		.and_then(|settings| settings["restoreSession"].as_bool())
+		.unwrap_or(false)
 }
 
 /// Runs in the webview before any page script, so the renderer can apply the stored theme on

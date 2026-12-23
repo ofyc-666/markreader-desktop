@@ -116,16 +116,17 @@ function rewriteSrcset(srcset: string, rewrite: (href: string) => string): strin
  * opt-out. That is why the mermaid source travels as element text rather than an attribute —
  * see `engine.ts`'s `#addMermaidRenderer`.
  */
+const policy = {
+	ALLOWED_URI_REGEXP,
+	FORBID_TAGS,
+	FORBID_ATTR,
+	USE_PROFILES: { html: true, mathMl: true, svg: true },
+};
+
 export function sanitizeDocumentHtml(html: string, resolveResource?: (href: string) => string): string {
 	rewriteResource = resolveResource;
 	try {
-		return purify.sanitize(html, {
-			ALLOWED_URI_REGEXP,
-			FORBID_TAGS,
-			FORBID_ATTR,
-			// MathML and SVG are both legitimate here — KaTeX emits MathML, mermaid emits SVG.
-			USE_PROFILES: { html: true, mathMl: true, svg: true },
-		});
+		return purify.sanitize(html, policy);
 	} finally {
 		rewriteResource = undefined;
 	}
@@ -137,5 +138,11 @@ export function sanitizeDocumentHtml(html: string, resolveResource?: (href: stri
  * `innerHTML` assignments.
  */
 export function setDocumentHtml(root: HTMLElement, html: string, resolveResource?: (href: string) => string): void {
-	root.innerHTML = sanitizeDocumentHtml(html, resolveResource);
+	// Reuse the sanitized nodes instead of serializing and parsing the entire document again.
+	rewriteResource = resolveResource;
+	try {
+		root.replaceChildren(purify.sanitize(html, { ...policy, RETURN_DOM_FRAGMENT: true }));
+	} finally {
+		rewriteResource = undefined;
+	}
 }

@@ -143,11 +143,11 @@ function renderAsTable(meta: IFrontMatterMeta): string {
 }
 
 function renderError(message: string): string {
-	return `<div class="frontmatter-error" role="alert" ${frontMatterAttributes()}><strong>Failed to parse frontmatter</strong><pre>${escapeHtml(message)}</pre></div>\n`;
+	return `<div class="frontmatter-error" role="alert" ${frontMatterAttributes()}><strong>无法解析文档元数据</strong><pre>${escapeHtml(message)}</pre></div>\n`;
 }
 
 function frontMatterAttributes(): string {
-	return `title="Frontmatter"`;
+	return `title="文档元数据"`;
 }
 
 interface IParseResult {

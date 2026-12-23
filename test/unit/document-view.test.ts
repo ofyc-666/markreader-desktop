@@ -31,7 +31,7 @@ interface Fixture {
 	scrollTo: ReturnType<typeof vi.fn>;
 }
 
-function fixture(): Fixture {
+function fixture(progressiveOpen = false): Fixture {
 	// Same ids as the document will generate, outside the root: what another view, or the
 	// shell, could put on the page. A page-wide lookup finds these first.
 	document.body.innerHTML = `
@@ -42,7 +42,7 @@ function fixture(): Fixture {
 	const scroller = document.getElementById('viewer')!;
 	const scrollTo = vi.fn();
 	scroller.scrollTo = scrollTo as unknown as typeof scroller.scrollTo;
-	return { view: new DocumentView({ root, host, scroller }), root, scroller, scrollTo };
+	return { view: new DocumentView({ root, host, scroller, progressiveOpen }), root, scroller, scrollTo };
 }
 
 /** Renders `TEXT` and waits for the frame in which the view restores a scroll position. */
@@ -63,6 +63,37 @@ async function show(view: DocumentView, options: Parameters<DocumentView['setDoc
 beforeEach(() => {
 	// jsdom has no matchMedia; DocumentView reads the system colour scheme from it.
 	window.matchMedia = (() => ({ matches: false, addEventListener() {} })) as unknown as typeof window.matchMedia;
+});
+
+describe('progressive opening', () => {
+	const longDoc = {
+		path: '/docs/long.md',
+		text: '# 开头\n\n<img src="x" onerror="alert(1)">\n\n' + '长文内容'.repeat(1200) + '\n\n' +
+			'普通文字'.repeat(16000) + '\n\n## 结尾\n',
+	};
+
+	it('shows a sanitized first page and then the complete outline', async () => {
+		const { view, root } = fixture(true);
+		const counts: number[] = [];
+		view.on('headings', headings => {
+			expect(root.querySelector('[onerror]')).toBeNull();
+			counts.push(headings.length);
+		});
+		view.setDocument(longDoc, { preserveScroll: false });
+		await vi.waitFor(() => expect(counts).toEqual([1, 2]));
+		expect(root.querySelector('h2')?.textContent).toBe('结尾');
+	});
+
+	it('does not finish painting a file closed during the preview', async () => {
+		const { view, root } = fixture(true);
+		const first = new Promise<void>(resolve => view.on('headings', () => resolve()));
+		view.setDocument(longDoc, { preserveScroll: false });
+		await first;
+		view.clearDocument();
+		await new Promise(resolve => setTimeout(resolve, 130));
+		expect(root.textContent).toBe('');
+		expect(view.currentHeadings).toHaveLength(0);
+	});
 });
 
 describe('heading lookups stay inside the root', () => {

@@ -57,7 +57,7 @@ function megabytes(bytes) {
 async function main() {
 	const target = await targetDirectory();
 	const release = path.join(target, 'release');
-	const exe = path.join(release, process.platform === 'win32' ? 'markreader.exe' : 'markreader');
+	const exe = path.join(release, process.platform === 'win32' ? 'markreader-zh.exe' : 'markreader');
 
 	await fs.access(exe).catch(() => {
 		throw new Error(`Packaged app not found at ${exe}\nRun: npm run package:dir`);

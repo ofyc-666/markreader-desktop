@@ -1,603 +1,436 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Copyright (c) 2026 DigiGate */
 
-/*---------------------------------------------------------------------------------------------
- *  MarkReader application chrome.
- *
- *  Loaded after markdown.css so it can override it. Everything is position:fixed, so the window
- *  itself never scrolls: the document scrolls inside `#viewer`, which sits below the toolbar
- *  and between the panes. VS Code's `html, body` typography still reaches the document by
- *  inheritance; its padding no longer does, so `#viewer` restates it — see there.
- *--------------------------------------------------------------------------------------------*/
+html.vscode-light { color-scheme: light; }
+html.vscode-dark { color-scheme: dark; }
 
-:root {
-	--mr-toolbar-height: 38px;
-	/* The tab strip's height while it shows, which is whenever a tab is open. */
-	--mr-tabs-height: 0px;
-	--mr-sidebar-width: 260px;
-	--mr-outline-width: 240px;
-}
-
-html,
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
 body {
-	height: 100%;
-	overflow: hidden;
-}
-
-body {
-	margin: 0;
-	box-sizing: border-box;
-	/* markdown.css's `padding-top: 1em` moved to #viewer with the document. */
-	padding-top: 0;
-	-webkit-font-smoothing: antialiased;
-}
-
-/* ------------------------------------------------------------------------ toolbar */
-
-#toolbar {
-	position: fixed;
-	top: 0;
-	left: 0;
-	right: 0;
-	z-index: 20;
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	height: var(--mr-toolbar-height);
-	padding: 0 8px;
-	box-sizing: border-box;
-	background: var(--mr-sidebar-background);
-	border-bottom: 1px solid var(--mr-chrome-border);
-	font-size: 12px;
-	user-select: none;
-	-webkit-app-region: drag;
-}
-
-#toolbar > * {
-	-webkit-app-region: no-drag;
-}
-
-.mr-button {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 5px;
-	min-width: 28px;
-	height: 26px;
-	padding: 0 8px;
-	border: 1px solid transparent;
-	border-radius: 5px;
-	background: transparent;
-	color: inherit;
-	font: inherit;
-	font-size: 12px;
-	cursor: pointer;
-	white-space: nowrap;
-}
-
-.mr-button:hover {
-	background: var(--vscode-toolbar-hoverBackground);
-}
-
-.mr-button:active {
-	background: var(--vscode-toolbar-activeBackground);
-}
-
-.mr-button.checked {
-	background: var(--vscode-toolbar-activeBackground);
-}
-
-.mr-button:focus-visible {
-	outline: 1px solid var(--mr-focus-border);
-	outline-offset: -1px;
-}
-
-.mr-icon {
-	width: 16px;
-	height: 16px;
-	flex: none;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 1.5;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-
-#doc-title {
-	flex: 1 1 auto;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	text-align: center;
-	opacity: 0.85;
-	padding: 0 8px;
-}
-
-#doc-title .dirname {
-	color: var(--mr-description-foreground);
-}
-
-.mr-spacer {
-	width: 1px;
-	height: 16px;
-	margin: 0 4px;
-	background: var(--mr-chrome-border);
-	flex: none;
-}
-
-/* ------------------------------------------------------------- sidebar & outline */
-
-#sidebar,
-#outline {
-	position: fixed;
-	top: var(--mr-toolbar-height);
-	bottom: 0;
-	z-index: 15;
-	display: none;
-	flex-direction: column;
-	background: var(--mr-sidebar-background);
-	color: var(--mr-sidebar-foreground);
-	font-size: 13px;
-	overflow: hidden;
-}
-
-#sidebar {
-	left: 0;
-	width: var(--mr-sidebar-width);
-	border-right: 1px solid var(--mr-chrome-border);
-}
-
-#outline {
-	right: 0;
-	width: var(--mr-outline-width);
-	border-left: 1px solid var(--mr-chrome-border);
-}
-
-body.has-sidebar #sidebar,
-body.has-outline #outline {
-	display: flex;
-}
-
-.pane-header {
-	flex: none;
-	padding: 9px 12px 7px;
-	font-size: 11px;
-	font-weight: 600;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: var(--mr-description-foreground);
-	user-select: none;
-}
-
-.pane-body {
-	flex: 1 1 auto;
-	overflow-y: auto;
-	overflow-x: hidden;
-	padding-bottom: 12px;
-}
-
-.pane-empty {
-	padding: 4px 12px 12px;
-	color: var(--mr-description-foreground);
-	line-height: 1.5;
-}
-
-/* File list */
-
-#file-filter {
-	flex: none;
-	margin: 0 8px 8px;
-	padding: 4px 8px;
-	border: 1px solid var(--mr-chrome-border);
-	border-radius: 4px;
-	background: var(--vscode-editor-background);
-	color: inherit;
-	font: inherit;
-	font-size: 12px;
-}
-
-#file-filter:focus {
-	outline: 1px solid var(--mr-focus-border);
-	outline-offset: -1px;
-}
-
-.file-entry {
-	display: block;
-	width: 100%;
-	padding: 3px 12px;
-	border: 0;
-	background: transparent;
-	color: inherit;
-	font: inherit;
-	font-size: 13px;
-	text-align: left;
-	cursor: pointer;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	direction: rtl; /* keep the filename visible when the path overflows */
-}
-
-.file-entry > span {
-	direction: ltr;
-	unicode-bidi: embed;
-}
-
-.file-entry:hover {
-	background: var(--mr-list-hoverBackground);
-}
-
-.file-entry.active {
-	background: var(--mr-list-activeBackground);
-	color: var(--mr-list-activeForeground);
-}
-
-.file-entry .file-dir {
-	color: var(--mr-description-foreground);
-}
-
-.file-entry.active .file-dir {
-	color: inherit;
-	opacity: 0.75;
-}
-
-/* Outline */
-
-.toc-entry {
-	display: block;
-	width: 100%;
-	padding: 2px 12px;
-	border: 0;
-	border-left: 2px solid transparent;
-	background: transparent;
-	color: inherit;
-	font: inherit;
-	font-size: 12.5px;
-	line-height: 1.6;
-	text-align: left;
-	cursor: pointer;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.toc-entry:hover {
-	background: var(--mr-list-hoverBackground);
-}
-
-.toc-entry.active {
-	border-left-color: var(--mr-focus-border);
-	background: var(--mr-list-hoverBackground);
-}
-
-.toc-entry[data-level="1"] { padding-left: 12px; font-weight: 600; }
-.toc-entry[data-level="2"] { padding-left: 24px; }
-.toc-entry[data-level="3"] { padding-left: 36px; }
-.toc-entry[data-level="4"] { padding-left: 48px; opacity: 0.9; }
-.toc-entry[data-level="5"] { padding-left: 60px; opacity: 0.85; }
-.toc-entry[data-level="6"] { padding-left: 72px; opacity: 0.8; }
-
-/* ------------------------------------------------------------------- tab strip */
-
-/* Where the document column starts: below the toolbar, and the tab strip when it shows. On
-   body rather than :root, so that it is resolved where `has-tabs` changes the strip height. */
-body {
-	--mr-document-top: calc(var(--mr-toolbar-height) + var(--mr-tabs-height));
-}
-
-body.has-tabs {
-	--mr-tabs-height: 35px;
-}
-
-#tab-strip {
-	position: fixed;
-	top: var(--mr-toolbar-height);
-	left: 0;
-	right: 0;
-	z-index: 15;
-	display: none;
-	height: var(--mr-tabs-height);
-	box-sizing: border-box;
-	overflow-x: auto;
-	overflow-y: hidden;
-	background: var(--mr-sidebar-background);
-	border-bottom: 1px solid var(--mr-chrome-border);
-	font-size: 13px;
-	user-select: none;
-	/* No scrollbar-width here: setting it switches off the ::-webkit-scrollbar rules below. */
-	transition: left 0.12s ease, right 0.12s ease;
-}
-
-/* VS Code's tab scrollbar: 3px, and shown only while the strip is hovered. */
-#tab-strip::-webkit-scrollbar {
-	height: 3px;
-}
-
-#tab-strip::-webkit-scrollbar-thumb {
-	border: 0;
-	border-radius: 0;
-	background: transparent;
-}
-
-#tab-strip:hover::-webkit-scrollbar-thumb {
-	background: var(--vscode-scrollbarSlider-background);
-}
-
-#tab-strip::-webkit-scrollbar-thumb:hover {
-	background: var(--vscode-scrollbarSlider-hoverBackground);
-}
-
-body.has-tabs #tab-strip {
-	display: flex;
-}
-
-body.has-sidebar #tab-strip {
-	left: var(--mr-sidebar-width);
-}
-
-body.has-outline #tab-strip {
-	right: var(--mr-outline-width);
-}
-
-.tab {
-	flex: none;
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	max-width: 220px;
-	/* One pixel short of the strip, so the active tab's own background covers its border. */
-	height: calc(var(--mr-tabs-height) - 1px);
-	padding: 0 4px 0 12px;
-	box-sizing: border-box;
-	border-right: 1px solid var(--mr-chrome-border);
-	color: var(--mr-description-foreground);
-	cursor: pointer;
-}
-
-.tab:hover {
-	background: var(--mr-list-hoverBackground);
-}
-
-.tab.active {
-	height: var(--mr-tabs-height);
-	background: var(--vscode-editor-background);
-	color: var(--mr-sidebar-foreground);
-	box-shadow: inset 0 1px 0 var(--mr-focus-border);
-}
-
-/* A preview tab is replaced by the next preview, and says so the way VS Code's does. */
-.tab.preview .tab-label {
-	font-style: italic;
-}
-
-.tab-label {
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-}
-
-.tab-dir {
-	margin-left: 6px;
-	font-size: 12px;
-	opacity: 0.7;
-}
-
-.tab-close {
-	flex: none;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 20px;
-	height: 20px;
-	padding: 0;
-	border: 0;
-	border-radius: 4px;
-	background: transparent;
-	color: inherit;
-	cursor: pointer;
-	/* Hidden until wanted, but still laid out, so tabs do not change width on hover. */
-	visibility: hidden;
-}
-
-.tab.active .tab-close,
-.tab:hover .tab-close {
-	visibility: visible;
-}
-
-.tab-close:hover {
-	background: var(--mr-list-hoverBackground);
-}
-
-.tab-close .mr-icon {
-	width: 14px;
-	height: 14px;
-}
-
-/* ------------------------------------------------------------------- document */
-
-#viewer {
-	position: fixed;
-	top: var(--mr-document-top);
-	bottom: 0;
-	left: 0;
-	right: 0;
-	overflow: auto;
-	box-sizing: border-box;
-	/* What the document was inset by when it was in the window's flow: markdown.css pads both
-	   `html` and `body` by `0 26px`, and `body` by `1em` at the top. */
-	padding: 1em 52px 0;
-	transition: left 0.12s ease, right 0.12s ease;
-}
-
-/* Focused only so keyboard scrolling lands here; it is not a control. */
-#viewer:focus {
-	outline: none;
-}
-
-body.has-sidebar #viewer {
-	left: var(--mr-sidebar-width);
-}
-
-body.has-outline #viewer {
-	right: var(--mr-outline-width);
-}
-
-/* document-overrides.css narrows the document's inset to 16px a side on a phone (only `body`
-   carries it there); match that total. */
-@media (max-width: 600px) {
-	#viewer {
-		padding-left: 16px;
-		padding-right: 16px;
-	}
-}
-
-#content {
-	max-width: 980px;
-	margin: 0 auto;
-}
-
-body.full-width #content {
-	max-width: none;
-}
-
-/* The jump-target flash moved to document-overrides.css — it styles elements the document
-   module marks, so a document-only host needs it too. */
-
-/* Empty state */
-
-#empty-state {
-	display: none;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 14px;
-	min-height: 60vh;
-	color: var(--mr-description-foreground);
-	text-align: center;
-	user-select: none;
-}
-
-body.no-document #empty-state {
-	display: flex;
-}
-
-body.no-document #content {
-	display: none;
-}
-
-#empty-state .empty-title {
-	font-size: 17px;
-	color: var(--vscode-editor-foreground);
-}
-
-#empty-state kbd {
-	padding: 1px 5px;
-	border: 1px solid var(--mr-chrome-border);
-	border-bottom-width: 2px;
-	border-radius: 4px;
-	background: var(--vscode-textCodeBlock-background);
-	font-family: var(--vscode-editor-font-family);
-	font-size: 0.9em;
-}
-
-#empty-state .empty-actions {
-	display: flex;
-	gap: 8px;
-}
-
-#empty-state .mr-button {
-	border-color: var(--mr-chrome-border);
-	height: 30px;
-	padding: 0 14px;
-}
-
-/* Drag & drop */
-
-body.drag-over::after {
-	content: "";
-	position: fixed;
-	inset: var(--mr-toolbar-height) 0 0 0;
-	z-index: 40;
-	border: 2px dashed var(--mr-focus-border);
-	background: color-mix(in srgb, var(--mr-focus-border) 8%, transparent);
-	pointer-events: none;
-}
-
-/* --------------------------------------------------------------------- find bar */
-
-#find-bar {
-	position: fixed;
-	top: calc(var(--mr-document-top) + 8px);
-	/* Clear of #viewer's scrollbar (14px, theme.css), which the window's used to sit beyond. */
-	right: calc(14px + 18px);
-	z-index: 30;
-	display: none;
-	align-items: center;
-	gap: 6px;
-	padding: 6px 8px;
-	border: 1px solid var(--vscode-editorWidget-border);
-	border-radius: 6px;
-	background: var(--mr-sidebar-background);
-	box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
-	font-size: 12px;
-}
-
-body.has-outline #find-bar {
-	right: calc(var(--mr-outline-width) + 14px + 18px);
-}
-
-body.finding #find-bar {
-	display: flex;
-}
-
-#find-input {
-	width: 190px;
-	padding: 3px 7px;
-	border: 1px solid var(--mr-chrome-border);
-	border-radius: 4px;
-	background: var(--vscode-editor-background);
-	color: inherit;
-	font: inherit;
-}
-
-#find-input:focus {
-	outline: 1px solid var(--mr-focus-border);
-	outline-offset: -1px;
-}
-
-#find-count {
-	min-width: 62px;
-	text-align: center;
-	color: var(--mr-description-foreground);
-	font-variant-numeric: tabular-nums;
-}
-
-/* Mermaid, KaTeX, task lists, the table wrapper and the find highlights moved to
-   document-overrides.css. Every one of them styles document content rather than chrome, and
-   both hosts render document content; only this file is desktop-only. */
-
-@media print {
-	#toolbar,
-	#tab-strip,
-	#sidebar,
-	#outline,
-	#find-bar,
-	.code-block-copy-button {
-		display: none !important;
-	}
-
-	/* Back into the page's flow, or the printout is one screenful of a scroll container.
-	   Unpadded, because in the flow it is inset by html and body as the document was. */
-	html,
-	body {
-		height: auto;
-		overflow: visible;
-	}
-
-	#viewer {
-		position: static;
-		overflow: visible;
+	--sheet: light-dark(#fefeff, #1c2029);
+	--mist: light-dark(#f4f6f9, #171b23);
+	--bar: light-dark(#f4f6fa, #171b23);
+	--ink: light-dark(#27354a, #e5ebf6);
+	--body: light-dark(#303640, #c6d0df);
+	--second: light-dark(#65758c, #a3b1c6);
+	--faint: light-dark(#76859b, #98a9c0);
+	--line: light-dark(#e4e9f1, #2d3545);
+	--softline: light-dark(#edf0f5, #272f3f);
+	--brand: light-dark(#496fc7, #98b6ff);
+	--blue: light-dark(#456abc, #a8c3ff);
+	--wash: light-dark(#e4ecfc, #2c3b58);
+	--hover: light-dark(#eaf0f6, #262e3d);
+	--code: light-dark(#f4f6fa, #232b39);
+	--ui: "Segoe UI Variable Text", "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+	--mono: "Cascadia Mono", Consolas, monospace;
+	--weight: 410;
+	--uiweight: 430;
+	--titleweight: 560;
+	--track: .018em;
+	--row: 38px;
+	--tree: 14px;
+	--sub: 13px;
+	--rail: clamp(265px, 27.5vw, 284px);
+	display: grid;
+	grid-template: "toolbar toolbar" 54px "rail viewer" minmax(0, 1fr) "rail status" 32px / auto minmax(0, 1fr);
+	background: var(--sheet);
+	color: var(--body);
+	font: var(--uiweight) 14px/1.6 var(--ui);
+	letter-spacing: .01em;
+}
+
+body[data-style="compact"] {
+	--ui: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+	--uiweight: 400;
+	--weight: 400;
+	--titleweight: 600;
+	--row: 28px;
+	--tree: 12.5px;
+	--sub: 12px;
+	--track: 0em;
+	--rail: 248px;
+	--body: light-dark(#242933, #cfd5e0);
+	--ink: light-dark(#11151c, #edf0f7);
+}
+body[data-style="open"] {
+	--track: .052em;
+	--row: 46px;
+	--tree: 14.5px;
+	--sub: 13.5px;
+	--titleweight: 525;
+	--rail: 287px;
+}
+
+/* Markdown headings can have IDs like "status" or "info". */
+@scope (html) to (#markdown-body) {
+	/* Keep control styling out of the rendered document, including embedded SVGs. */
+	:where(body > :not(#viewer), #empty-state),
+	:where(body > :not(#viewer), #empty-state) * { box-sizing: border-box; user-select: none; }
+	:where(body > :not(#viewer), #empty-state) :is(button, input), #shade {
+		appearance: none;
+		font: inherit;
+		letter-spacing: inherit;
+		border: none;
+		color: inherit;
+		background: none;
 		padding: 0;
+		min-width: 0;
+	}
+	:where(body > :not(#viewer), #empty-state) button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: 8px;
+		transition: background .12s, color .12s;
+		cursor: pointer;
+	}
+	:where(body > :not(#viewer), #empty-state) button:enabled:hover { background: var(--hover); color: var(--ink); }
+	:where(body > :not(#viewer)) button:disabled { cursor: default; }
+	:where(body > :not(#viewer)) input { user-select: text; }
+	:where(body > :not(#viewer), #empty-state) :focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+	body > [hidden], .panel [hidden] { display: none !important; }
+	:is(#toolbar, #rail, #find-bar) svg {
+		width: 18px;
+		height: 18px;
+		stroke-width: 1.65;
+		stroke: currentColor;
+		fill: none;
+		stroke-linejoin: round;
+		stroke-linecap: round;
+		flex: none;
+	}
+
+	/* Application menu */
+	#app-menu {
+		position: fixed;
+		inset: 0;
+		pointer-events: none;
+		z-index: 10;
+	}
+	.menu-panel {
+		position: absolute;
+		pointer-events: auto;
+		width: max-content;
+		min-width: min(160px, 100vw - 16px);
+		max-width: min(310px, 100vw - 16px);
+		max-height: calc(100vh - 16px);
+		overflow: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		scrollbar-color: var(--line) transparent;
+		border-radius: 13px;
+		border: 1px solid var(--line);
+		background: var(--sheet);
+		box-shadow: 0 8px 28px #1425481c, 0 2px 6px #14254808;
+		padding: 6px;
+		color: var(--body);
+		font-size: 13px;
+		font-weight: 430;
+		letter-spacing: .018em;
+	}
+	.vscode-dark .menu-panel { box-shadow: 0 8px 28px #0004, 0 2px 6px #0002; }
+	.menu-panel button {
+		width: 100%;
+		min-height: 33px;
+		display: grid;
+		grid-template-columns: 16px 1fr auto;
+		align-items: center;
+		gap: 9px;
+		padding: 5px 11px 5px 10px;
+		text-align: left;
+		border-radius: 8px;
+	}
+	.menu-panel:first-child button { min-height: 37px; font-size: 14px; gap: 12px; }
+	.menu-panel svg {
+		width: 17px;
+		height: 17px;
+		stroke: currentColor;
+		fill: none;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 1.65;
+		color: var(--second);
+	}
+	.menu-panel button > span:first-of-type { grid-column: 2; }
+	.menu-panel button > span + span {
+		padding-left: 10px;
+		color: var(--second);
+		font: 400 12px/1.5 var(--ui);
+		letter-spacing: .008em;
+	}
+	.menu-panel button > svg:last-child { width: 14px; height: 14px; color: var(--faint); }
+	.menu-panel [role="separator"] { height: 1px; background: var(--softline); margin: 5px 9px; }
+	.menu-panel button:disabled { color: var(--faint); opacity: .68; }
+	.menu-panel .menu-note { display: block; color: var(--second); font-size: 12px; line-height: 1.7; opacity: 1; }
+	#app-menu button:is([aria-expanded="true"], :enabled:hover, :focus-visible) {
+		background: var(--wash);
+		color: light-dark(#4062af, #a8c3ff);
+		outline: none;
+	}
+	#app-menu button:is([aria-expanded="true"], :enabled:hover, :focus-visible) svg,
+	#app-menu [aria-checked="true"] svg { color: var(--blue); }
+	#app-menu button:enabled:active { background: color-mix(in srgb, var(--wash) 90%, var(--brand)); }
+	@media (max-width: 600px) {
+		.menu-panel:first-child, .menu-panel:nth-child(3) { min-width: min(124px, 100vw - 16px); }
+		.menu-panel button { gap: 6px; padding-inline: 7px; }
+		.menu-panel button > span + span { padding-left: 3px; }
+	}
+	@media (max-height: 600px) {
+		.menu-panel button { min-height: 30px; padding-block: 4px; }
+	}
+
+	/* Title bar and tabs */
+	#toolbar {
+		grid-area: toolbar;
+		display: flex;
+		align-items: center;
+		background: var(--bar);
+		padding: 0 12px 0 16px;
+		gap: 4px;
+		border-bottom: 1px solid var(--line);
+	}
+	#toolbar .brand { width: 22px; height: 22px; color: var(--brand); stroke: none; margin-right: 6px; }
+	#toolbar > button { width: 34px; height: 34px; flex: none; }
+	#toolbar button[aria-pressed="true"], button[aria-expanded="true"], .styles button[aria-pressed="true"] {
+		background: var(--wash);
+		color: var(--blue);
+	}
+	#btn-type span { font: 500 17px/1 "Segoe UI", sans-serif; letter-spacing: -.055em; }
+	#toolbar > i { width: 1px; height: 17px; background: var(--line); margin: 0 6px; flex: none; }
+	.vscode-light .sun, .vscode-dark .moon, body:not(.custom-frame) #btn-menu, #frame { display: none; }
+	.custom-frame #toolbar { padding-right: 0; }
+	.custom-frame #frame { display: flex; margin-left: 9px; align-items: center; color: var(--second); }
+	#frame::before { content: ""; height: 17px; width: 1px; background: var(--line); }
+	#frame button { width: 41px; height: 53px; border-radius: 0; cursor: default; }
+	#frame svg { width: 12px; height: 12px; stroke-width: 1; }
+	#frame #btn-close:hover { background: #c42b1c; color: white; }
+	#btn-maximize.restore svg { transform: translate(-1px,1px) scale(.85); filter: drop-shadow(2px -2px var(--second)); }
+	#drag-space { flex: 1 0 34px; align-self: stretch; }
+	#tab-strip {
+		display: none;
+		min-width: 0;
+		align-items: center;
+		gap: 6px;
+		padding: 3px 2px;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.has-tabs #tab-strip { display: flex; flex: 1 1 0; }
+	.has-tabs #drag-space { flex-grow: 0; }
+	.tab {
+		display: flex;
+		align-items: center;
+		padding: 0 7px 0 12px;
+		border: 1px solid transparent;
+		border-radius: 10px;
+		gap: 6px;
+		height: 33px;
+		min-width: min(108px, 100%);
+		max-width: 230px;
+		color: var(--second);
+		font-size: 13px;
+		letter-spacing: .005em;
+		cursor: pointer;
+	}
+	.tab:hover { background: var(--hover); }
+	.tab.active {
+		background: var(--sheet);
+		box-shadow: 0 1px 3px #1d37560a;
+		border-color: var(--line);
+		font-weight: 500;
+		color: var(--ink);
+		min-width: min(180px, 100%);
+		max-width: min(320px, 100%);
+		flex-shrink: .4;
+	}
+	.tab.active::before { content: ""; background: var(--brand); border-radius: 50%; height: 6px; width: 6px; flex: none; margin-right: 2px; }
+	.tab-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+	.tab.preview .tab-label { font-style: italic; }
+	.tab-dir { font-size: 11px; color: var(--second); margin-left: 6px; }
+	.tab-close { flex: none; height: 18px; width: 18px; border-radius: 5px; color: var(--second); opacity: 0; }
+	.tab:is(:hover, :focus-within, .active) .tab-close { opacity: 1; }
+	#toolbar .tab-close svg { width: 15px; height: 15px; stroke-width: 1.4; }
+
+	/* Shared file and outline column */
+	#rail, #sidebar, #outline, #shade { display: none; }
+	#rail {
+		grid-area: rail;
+		width: var(--rail);
+		background: var(--mist);
+		border-right: 1px solid var(--line);
+		flex-direction: column;
+		min-height: 0;
+		--second: light-dark(#566477, #a3b1c6);
+		--faint: light-dark(#66758a, #98a9c0);
+	}
+	:is(.has-sidebar,.has-outline) #rail, .has-sidebar #sidebar, .has-outline #outline { display: flex; }
+	#rail section { min-height: 0; flex: 1; flex-direction: column; }
+	.has-outline #rail #sidebar { flex: 0 0 36%; min-height: 120px; border-bottom: 1px solid var(--line); }
+	.pane-title { display: flex; justify-content: space-between; align-items: center; padding: 20px 21px 13px; font-size: 12px; color: var(--faint); }
+	.pane-header { font-size: 13px; letter-spacing: .055em; font-weight: 550; color: var(--second); }
+	.pane-body { padding: 0 12px 12px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+	.pane-empty { font-size: 13px; color: var(--faint); margin: 8px; }
+	#btn-open-folder { color: var(--blue); }
+	#file-filter, #find-input { background: var(--sheet); border: 1px solid var(--line); border-radius: 7px; padding: 4px 9px; }
+	#file-filter { margin: 0 15px 8px; font-size: 13px; }
+	.pane-body button {
+		width: 100%;
+		text-align: left;
+		display: flex;
+		justify-content: start;
+		color: var(--body);
+		position: relative;
+		font-weight: var(--uiweight);
+		line-height: 1.7;
+		letter-spacing: var(--track);
+		font-size: var(--tree);
+		padding: 6px 9px 6px 20px;
+		min-height: var(--row);
+		border-radius: 9px;
+		margin: 2px 0;
+		overflow-wrap: anywhere;
+	}
+	.pane-body button > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+	.pane-body .file-entry { font-size: 13px; padding-left: 11px; min-height: 32px; }
+	.file-dir { color: var(--faint); }
+	.toc-entry[data-level="1"] {
+		font-weight: var(--titleweight);
+		color: var(--ink);
+		font-size: calc(var(--tree) - .4px);
+		margin: 0 0 8px;
+		padding: 5px 7px 5px 8px;
+		text-wrap: balance;
+	}
+	.toc-entry[data-level="2"] { margin-top: 6px; }
+	.toc-entry:not([data-level="1"], [data-level="2"]) {
+		font-size: var(--sub);
+		padding-left: 33px;
+		color: var(--second);
+		min-height: calc(var(--row) - 4px);
+		margin: 0;
+	}
+	#toc-list [data-level="4"] { padding-left: 49px; }
+	#toc-list [data-level="5"] { padding-left: 63px; }
+	#toc-list [data-level="6"] { padding-left: 77px; }
+	.toc-entry:not([data-level="1"], [data-level="2"], .active)::before {
+		content: "";
+		position: absolute;
+		left: 19px;
+		top: 0;
+		bottom: 0;
+		width: 1px;
+		background: color-mix(in srgb, var(--faint) 14%, transparent);
+	}
+	[data-style="compact"] .toc-entry { padding-block: 5px; line-height: 1.45; margin: 0 0 1px; border-radius: 5px; }
+	#rail .pane-body button.active { background: var(--wash); color: light-dark(#4062af, #a8c3ff); font-weight: 510; }
+	.toc-entry.active:not([data-level="1"])::after { content: ""; width: 5px; height: 5px; background: var(--brand); position: absolute; left: 9px; border-radius: 50%; }
+	#progress { margin: 18px 21px 21px; font-size: 12px; color: var(--second); }
+	#progress > div:first-child { display: flex; align-items: center; gap: 7px; }
+	#progress svg { width: 16px; height: 16px; }
+	#percent { margin-left: auto; font-variant-numeric: tabular-nums; }
+	#progress > div + div { margin-top: 10px; height: 3px; border-radius: 5px; background: color-mix(in srgb, var(--faint) 15%, transparent); }
+	#track { height: 100%; width: 0; background: var(--brand); border-radius: inherit; }
+
+	/* Reading area, status and transient controls */
+	#viewer {
+		grid-area: viewer;
+		overflow: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(in srgb, var(--faint) 28%, transparent) transparent;
+		padding: 0 clamp(27px, 4.75vw, 56px);
+		outline: none;
+	}
+	#content { max-width: 760px; margin: auto; padding: clamp(30px, 3.85vw, 49px) 0 100px; }
+	.full-width #content { max-width: none; }
+	#status {
+		grid-area: status;
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		background: var(--bar);
+		color: var(--second);
+		border-top: 1px solid var(--line);
+		font: 400 12px/1.5 var(--ui);
+		font-variant-numeric: tabular-nums;
+		padding: 0 11px;
+		white-space: nowrap;
+	}
+	#status button { height: 25px; padding: 0 6px; border-radius: 5px; flex: none; }
+	#status #doc-title { display: block; flex: 0 1 auto; margin-right: auto; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+	#find-bar, .panel {
+		position: fixed;
+		top: 51px;
+		right: 16px;
+		z-index: 5;
+		width: max-content;
+		max-width: calc(100vw - 16px);
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		background: var(--sheet);
+		box-shadow: 0 7px 28px #1425481a;
+		padding: 8px;
+	}
+	#find-bar { display: none; align-items: center; gap: 4px; }
+	.finding #find-bar { display: flex; }
+	#find-bar button { width: 29px; height: 29px; }
+	#find-count { min-width: 64px; font-size: 13px; text-align: center; color: var(--second); }
+	.panel { right: auto; width: 252px; padding: 16px; font-size: 13px; }
+	.panel.bottom { top: auto; bottom: 36px; }
+	.panel strong { color: var(--ink); font-weight: 560; }
+	.panel button { height: 32px; color: var(--second); }
+	.styles, .size-row { display: flex; align-items: center; gap: 6px; margin-top: 13px; }
+	.styles button { flex: 1; }
+	.size-row button { width: 32px; background: var(--mist); font-size: 17px; }
+	.size-row button:disabled { opacity: .45; }
+	#smaller { margin-left: auto; }
+	#size-value { min-width: 46px; text-align: center; }
+	#info { width: min(400px, 90vw); }
+	#info-path { margin: 10px 0; user-select: text; overflow-wrap: anywhere; max-height: 38vh; overflow: auto; }
+	#info-format { color: var(--second); font-size: 12px; }
+	#reveal { color: var(--blue); margin-top: 12px; padding: 0 8px; background: var(--wash); }
+	#empty-state, .no-document #content, .no-document #progress, .no-document #encoding { display: none; }
+	.no-document:not(.has-tabs) #empty-state {
+		display: flex;
+		height: 100%;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		color: var(--second);
+		text-align: center;
+	}
+	.empty-title { font-size: 18px; color: var(--ink); }
+	.empty-actions { display: flex; gap: 8px; }
+	.empty-actions button { padding: 6px 12px; border: 1px solid var(--line); }
+	.drag-over::after { content: ""; position: fixed; inset: 0; border: 3px solid var(--brand); pointer-events: none; z-index: 9; }
+
+	@media (max-width: 960px) {
+		#toolbar .brand { display: none; }
+		#toolbar { padding-left: 8px; gap: 1px; }
+		#frame button { width: 35px; }
+		#rail { width: 261px; --tree: 13.5px; --sub: 12.5px; }
+		#status { gap: 9px; padding-inline: 6px; font-size: 11.5px; }
+	}
+	@media (max-width: 690px) {
+		#rail { position: fixed; inset: 54px auto 0 0; z-index: 3; }
+		.tab.active { padding-left: 7px; font-size: 12px; gap: 4px; }
+		#status #doc-title { direction: rtl; }
+		:is(.has-sidebar,.has-outline) #shade { display: block; position: fixed; inset: 54px 0 0; z-index: 2; background: #0c1a3526; }
+		#toolbar > i { display: none; }
+		#toolbar > button { width: 29px; }
+		#toolbar #frame { margin-left: 2px; }
+		#frame button { width: 30px; }
+		#drag-space { flex-basis: 22px; }
+		#viewer { padding-inline: 20px; }
+	}
+	@media (max-height: 440px) {
+		.pane-title { padding: 5px 16px; }
+		#progress { margin: 6px 21px; }
+		.has-outline #rail #sidebar { min-height: 100px; }
+	}
+	@media print {
+		body > :not(#viewer), .code-block-copy-button { display: none !important; }
+		html, body, #viewer { display: block; height: auto; overflow: visible; padding: 0; }
+		#content { padding: 0; max-width: none; }
 	}
 }
